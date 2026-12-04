@@ -11,11 +11,16 @@ It also stores speed-test results that users submit (data/speedtests.json):
   POST /speedtests   -> add one {lat, lng, down, up, ping, conn, op, claimed}
 Locations are snapped to ~100 m before saving.
 
-Only the files in PUBLIC are served, so the server code, README and raw data
-stay private. Page views are logged (salted IP hash, never the raw IP) to
-data/visits.jsonl; open /stats?key=<data/.stats_key> to see visitor counts.
+Only the files in PUBLIC are served; everything else is 404. Page views are
+logged (salted IP hash, never the raw IP) to data/visits.jsonl; open
+/stats?key=<data/.stats_key> to see visitor counts.
 
-Usage:  python3 serve.py [--port 8765] [--host 127.0.0.1]
+Visitor milestones (100, 250, 500 ... people, and busy days) are pushed to your
+phone through ntfy.sh: install the ntfy app and subscribe to the topic stored in
+data/.ntfy_topic (printed at startup). Set BBMAP_NOTIFY=off to disable, or
+NTFY_URL to use your own ntfy server.
+
+Usage:  python3 serve.py [--port 8765] [--host 127.0.0.1] [--test-notify]
 """
 import argparse
 import email.utils
@@ -28,6 +33,7 @@ from collections import Counter, defaultdict
 import datetime as dt
 import http.server
 import json
+import os
 import re
 import threading
 import time
@@ -60,6 +66,26 @@ COMPRESSIBLE = (".html", ".js", ".json", ".geojson")
 CACHE_LOCK = threading.Lock()
 CACHE_MAX_BYTES = 40 * 1024 * 1024   # keep the API cache small enough for a Raspberry Pi
 cache_bytes = 0
+
+MAX_CONNECTIONS = 64                       # beyond this, new connections are dropped (slow-client floods)
+UPSTREAM_SLOTS = threading.BoundedSemaphore(6)   # parallel requests to the government API
+UPSTREAM_RATE: dict[str, list[float]] = {}       # per-visitor uncached API calls
+UPSTREAM_PER_HOUR = 600
+
+CDN = "https://unpkg.com"
+CSP_MAP = "; ".join([
+    "default-src 'self'",
+    f"script-src 'self' 'unsafe-inline' {CDN}",
+    f"style-src 'self' 'unsafe-inline' {CDN} https://fonts.googleapis.com",
+    "font-src https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https:",
+    "worker-src 'self' blob:",
+    "child-src blob:",
+    "connect-src 'self' https://www.broadband-assist.gov.gr https://tiles.openfreemap.org https://server.arcgisonline.com "
+    "https://nominatim.openstreetmap.org https://photon.komoot.io https://speed.cloudflare.com",
+    "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
+])
+CSP_STATS = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 
 def load_static(name: str) -> tuple[str, bytes, bytes, float]:
@@ -101,7 +127,7 @@ def prune_trackers():
     cutoff = time.time() - 3600
     for k in [k for k, t in list(LAST_SEEN.items()) if t < cutoff]:
         LAST_SEEN.pop(k, None)
-    for d in (RATE, USAGE_RATE):
+    for d in (RATE, USAGE_RATE, UPSTREAM_RATE):
         for k in [k for k, ts in list(d.items()) if not ts or ts[-1] < cutoff]:
             d.pop(k, None)
 
@@ -118,6 +144,89 @@ STATS_KEY = _secret(KEY_FILE, 16)
 SALT = _secret(SALT_FILE, 24)
 
 
+# ---------- visitor milestone notifications (ntfy.sh) ----------
+NOTIFY_ON = os.environ.get("BBMAP_NOTIFY", "on").lower() not in ("off", "0", "no", "false")
+NTFY_URL = os.environ.get("NTFY_URL", "https://ntfy.sh").rstrip("/")
+NTFY_TOPIC = _secret(ROOT / "data" / ".ntfy_topic", 12).replace("_", "-") if NOTIFY_ON else ""
+MILESTONES_FILE = ROOT / "data" / ".milestones.json"
+TOTAL_STEPS = [int(m * 10 ** k) for k in range(2, 8) for m in (1, 2.5, 5)]   # 100, 250, 500, 1000 ... people
+DAY_STEPS = [int(m * 10 ** k) for k in range(1, 6) for m in (2.5, 5, 10)]   # 25, 50, 100, 250 ... people in one day
+
+
+def notify(title: str, message: str, tags: str = "tada"):
+    """Push a phone notification in the background; never blocks or breaks a request."""
+    if not NOTIFY_ON:
+        return
+    def send():
+        try:
+            req = urllib.request.Request(f"{NTFY_URL}/bbmap-{NTFY_TOPIC}", data=message.encode(), method="POST",
+                                         headers={"Title": title, "Tags": tags, "User-Agent": "broadband-map/1.0"})
+            urllib.request.urlopen(req, timeout=10).close()
+        except Exception as e:
+            print(f"notify failed: {type(e).__name__}", flush=True)
+    threading.Thread(target=send, daemon=True).start()
+
+
+class Milestones:
+    """Counts unique human visitors and fires a notification when a milestone is crossed."""
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.all: set[str] = set()
+        self.today: set[str] = set()
+        self.day = dt.date.today()
+        if VISITS.exists():
+            for line in VISITS.read_text().splitlines():
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue
+                if r.get("dev") == "bot":
+                    continue
+                self.all.add(r["v"])
+                if dt.date.fromtimestamp(r["t"]) == self.day:
+                    self.today.add(r["v"])
+        try:
+            st = json.loads(MILESTONES_FILE.read_text())
+        except (OSError, ValueError):   # first run: start from where we are, don't replay old milestones
+            st = {"total": self.passed(TOTAL_STEPS, len(self.all)), "day": str(self.day),
+                  "day_level": self.passed(DAY_STEPS, len(self.today))}
+        self.state = st
+        self.save()
+
+    @staticmethod
+    def passed(steps, n):
+        return max([s for s in steps if s <= n], default=0)
+
+    def save(self):
+        tmp = MILESTONES_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.state))
+        tmp.replace(MILESTONES_FILE)
+
+    def seen(self, vid: str):
+        with self.lock:
+            d = dt.date.today()
+            if d != self.day:
+                self.day, self.today = d, set()
+            if vid in self.today:
+                return
+            self.today.add(vid)
+            self.all.add(vid)
+            if self.state.get("day") != str(d):
+                self.state.update(day=str(d), day_level=0)
+            total, today = self.passed(TOTAL_STEPS, len(self.all)), self.passed(DAY_STEPS, len(self.today))
+            fired = []
+            if total > self.state.get("total", 0):
+                self.state["total"] = total
+                fired.append((f"{total:,} people have visited your map", f"Broadband map just passed {total:,} unique visitors.", "tada"))
+            if today > self.state.get("day_level", 0):
+                self.state["day_level"] = today
+                fired.append((f"Busy day: {today:,} visitors today", f"{len(self.today):,} people have opened the map today.", "chart_with_upwards_trend"))
+            if fired:
+                self.save()
+        for f in fired:
+            notify(*f)
+
+
 def device(ua: str) -> str:
     u = ua.lower()
     if any(b in u for b in ("bot", "crawl", "spider", "preview", "curl", "python", "wget")):
@@ -131,6 +240,8 @@ def device(ua: str) -> str:
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     timeout = 30   # drop clients that open a connection and then stall
+    server_version = "bbmap"   # don't advertise the Python version
+    sys_version = ""
 
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(ROOT), **kw)
@@ -141,6 +252,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if fwd and self.client_address[0] in ("127.0.0.1", "::1"):
             return fwd.split(",")[0].strip()
         return self.client_address[0]
+
+    def body_length(self, limit: int) -> int | None:
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return None
+        return n if 0 < n <= limit else None
 
     def visitor_id(self) -> str:
         return hashlib.sha256((SALT + self.visitor_ip()).encode()).hexdigest()[:12]
@@ -180,7 +298,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         vid = self.visitor_id()
         LAST_SEEN[vid] = time.time()
-        if len(LAST_SEEN) > 2000 or len(RATE) > 2000 or len(USAGE_RATE) > 2000:
+        if len(LAST_SEEN) > 2000 or len(RATE) > 2000 or len(USAGE_RATE) > 2000 or len(UPSTREAM_RATE) > 2000:
             prune_trackers()
         path = self.path.split("?")[0]
         if path == "/stats":
@@ -207,6 +325,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         with VISITS_LOCK:
             with VISITS.open("a") as f:
                 f.write(json.dumps(rec) + "\n")
+        if rec["dev"] != "bot":
+            MILESTONES.seen(vid)
 
     def stats(self):
         q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
@@ -258,12 +378,15 @@ td,th{{padding:7px 12px;text-align:left;border-bottom:1px solid #8883}}h2{{font-
 <h2>Per day</h2><table><tr><th>Day</th><th>Visitors</th><th>Page views</th></tr>{trs or "<tr><td colspan=3>No visits yet</td></tr>"}</table>
 <hr style="margin:28px 0 8px;border:0;border-top:1px solid #8884;max-width:900px"><p class=periods>Usage period: {periods}</p>
 {usage_html}
+<p class=l>{f"Phone alerts: subscribe to <b>bbmap-{e(NTFY_TOPIC)}</b> in the ntfy app to get notified at 100, 250, 500, 1,000 … visitors and on busy days. Next milestone: {next((x for x in TOTAL_STEPS if x > MILESTONES.state.get('total', 0)), 0):,} visitors." if NOTIFY_ON else "Phone alerts are off (BBMAP_NOTIFY=off)."}</p>
 <p class=l>Bots and link previews are excluded. Visitors are counted by a salted hash of their IP; refreshes every 2 minutes. Usage data never includes search text or map locations, and skips browsers with Do Not Track / Global Privacy Control.</p>"""
         body = page.encode()
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Robots-Tag", "noindex")
+        self.send_header("Content-Security-Policy", CSP_STATS)
+        self.send_header("Referrer-Policy", "no-referrer")   # keep the key out of Referer headers
         self.end_headers()
         self.wfile.write(body)
 
@@ -271,6 +394,16 @@ td,th{{padding:7px 12px;text-align:left;border-bottom:1px solid #8883}}h2{{font-
         # always revalidate the app files so updates show up without a hard refresh
         if not self.path.startswith("/api/"):
             self.send_header("Cache-Control", "no-cache")
+        path = self.path.split("?")[0]
+        if PUBLIC.get(path) == "index.html":
+            self.send_header("Content-Security-Policy", CSP_MAP)
+        if path != "/stats":
+            self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        self.send_header("Strict-Transport-Security", "max-age=31536000")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header("Permissions-Policy", "geolocation=(self), camera=(), microphone=(), payment=(), usb=()")
         super().end_headers()
 
     def do_POST(self):
@@ -278,8 +411,8 @@ td,th{{padding:7px 12px;text-align:left;border-bottom:1px solid #8883}}h2{{font-
             return self.usage_post()
         if self.path != "/speedtests":
             return self.send_error(404)
-        n = int(self.headers.get("Content-Length") or 0)
-        if not 0 < n <= 2048:
+        n = self.body_length(2048)
+        if n is None:
             return self.send_error(413)
         ip = self.visitor_ip()
         now = time.time()
@@ -309,8 +442,8 @@ td,th{{padding:7px 12px;text-align:left;border-bottom:1px solid #8883}}h2{{font-
         self.reply(201, json.dumps(rec).encode(), "NONE")
 
     def usage_post(self):
-        n = int(self.headers.get("Content-Length") or 0)
-        if not 0 < n <= 8192:
+        n = self.body_length(8192)
+        if n is None:
             return self.send_error(413)
         ip, now = self.visitor_ip(), time.time()
         hits = [t for t in USAGE_RATE.get(ip, []) if now - t < 3600]
@@ -339,14 +472,24 @@ td,th{{padding:7px 12px;text-align:left;border-bottom:1px solid #8883}}h2{{font-
         hit = CACHE.get(key)
         if hit and time.time() - hit[0] < TTL:
             return self.reply(hit[1], hit[2], "HIT")
+        # uncached: limit how hard one visitor can make us hit the government server
+        ip, now = self.visitor_ip(), time.time()
+        hits = [t for t in UPSTREAM_RATE.get(ip, []) if now - t < 3600]
+        if len(hits) >= UPSTREAM_PER_HOUR:
+            return self.reply(429, b'{"error":"too many requests, try again later"}', "LIMIT")
+        UPSTREAM_RATE[ip] = hits + [now]
+        if not UPSTREAM_SLOTS.acquire(timeout=20):
+            return self.reply(503, b'{"error":"busy, try again"}', "BUSY")
         try:
             req = urllib.request.Request(UPSTREAM + key, headers={"User-Agent": "broadband-map-proxy/1.0", "Accept": "application/json"})
             with urllib.request.urlopen(req, timeout=15) as r:
-                status, body = r.status, r.read()
+                status, body = r.status, r.read(20 * 1024 * 1024)
         except urllib.error.HTTPError as e:
-            status, body = e.code, e.read()
+            status, body = e.code, e.read(1024 * 1024)
         except Exception as e:  # network error / timeout
             return self.reply(502, f'{{"error":"upstream unavailable: {type(e).__name__}"}}'.encode(), "ERR")
+        finally:
+            UPSTREAM_SLOTS.release()
         if status == 200:
             cache_put(key, status, body)
         self.reply(status, body, "MISS")
@@ -371,14 +514,46 @@ td,th{{padding:7px 12px;text-align:left;border-bottom:1px solid #8883}}h2{{font-
         super().log_message(fmt, *args)
 
 
+class Server(http.server.ThreadingHTTPServer):
+    """Thread per connection, but with a ceiling so a flood of idle connections can't exhaust the Pi."""
+    daemon_threads = True
+    request_queue_size = 64
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self.active = threading.BoundedSemaphore(MAX_CONNECTIONS)
+
+    def process_request(self, request, client_address):
+        if not self.active.acquire(blocking=False):
+            return self.shutdown_request(request)
+        super().process_request(request, client_address)
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.active.release()
+
+
+MILESTONES = Milestones()
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--host", default="127.0.0.1", help="use 0.0.0.0 to open it to your LAN")
+    ap.add_argument("--test-notify", action="store_true", help="send a test notification and exit")
     a = ap.parse_args()
-    srv = http.server.ThreadingHTTPServer((a.host, a.port), Handler)
+    if a.test_notify:
+        if not NOTIFY_ON:
+            raise SystemExit("Notifications are off (BBMAP_NOTIFY=off).")
+        notify("Broadband map test", f"Notifications work. {len(MILESTONES.all):,} people have visited so far.", "white_check_mark")
+        time.sleep(5)
+        raise SystemExit(0)
+    srv = Server((a.host, a.port), Handler)
     print(f"Broadband map: http://{'localhost' if a.host in ('127.0.0.1', '0.0.0.0') else a.host}:{a.port}/")
     print(f"Visitor stats: http://localhost:{a.port}/stats?key={STATS_KEY}", flush=True)
+    if NOTIFY_ON:
+        print(f"Milestone alerts: subscribe to topic  bbmap-{NTFY_TOPIC}  in the ntfy app ({NTFY_URL})", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
