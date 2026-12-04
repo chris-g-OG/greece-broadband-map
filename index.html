@@ -1,0 +1,1135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Greece Broadband Map</title>
+<meta name="description" content="Check if fiber has reached your building, see real speeds near you, and compare copper and mobile coverage across Greece.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Greece Broadband Map">
+<meta property="og:title" content="Greece Broadband Map">
+<meta property="og:description" content="Check if fiber has reached your building, see real speeds near you, and compare copper and mobile coverage across Greece.">
+<meta property="og:url" content="https://rpi.tailc298e5.ts.net/">
+<meta property="og:image" content="https://rpi.tailc298e5.ts.net/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Greece Broadband Map: fiber, copper, mobile coverage and speed tests">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#070b14">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
+<link rel="preconnect" href="https://www.broadband-assist.gov.gr" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+:root{
+  --bg:#f6f7f9; --panel:#ffffff; --panel-2:#f1f3f6; --text:#14171c; --muted:#5d6673; --line:#e2e6ec;
+  --accent:#2563eb; --accent-soft:#e7efff; --ok:#16a34a; --bad:#dc2626; --warn:#d97706;
+  --shadow:0 8px 30px rgba(15,23,42,.12), 0 1px 3px rgba(15,23,42,.08);
+  --s1:#b91c1c; --s2:#dc2626; --s3:#f97316; --s4:#facc15; --s5:#a3e635; --s6:#22c55e; --s7:#14b8a6; --s8:#3b82f6;
+  --fiber-on:#2563eb; --fiber-off:#ef4444;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#070b14; --panel:#0e1524; --panel-2:#162036; --text:#e6edf6; --muted:#8a97ad; --line:#223049;
+    --accent:#38bdf8; --accent-soft:#0f2a3d; --shadow:0 10px 40px rgba(0,0,0,.55);
+    --fiber-on:#38bdf8; --fiber-off:#fb7185; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#070b14; --panel:#0e1524; --panel-2:#162036; --text:#e6edf6; --muted:#8a97ad; --line:#223049;
+  --accent:#38bdf8; --accent-soft:#0f2a3d; --shadow:0 10px 40px rgba(0,0,0,.55);
+  --fiber-on:#38bdf8; --fiber-off:#fb7185; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.45 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+#map{position:fixed;inset:0}
+button,input,select{font:inherit;color:inherit}
+.glass{background:color-mix(in srgb,var(--panel) 80%,transparent)!important;backdrop-filter:blur(18px) saturate(1.5);-webkit-backdrop-filter:blur(18px) saturate(1.5)}
+.panel{position:fixed;top:12px;left:12px;bottom:12px;width:360px;max-width:calc(100vw - 24px);background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);display:flex;flex-direction:column;z-index:5;overflow:hidden;transition:transform .25s ease}
+.panel.collapsed{transform:translateX(calc(-100% - 20px))}
+.head{padding:14px 16px 10px;border-bottom:1px solid var(--line)}
+.title{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.title h1{font-size:16px;margin:0;font-weight:700;letter-spacing:-.01em}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(135deg,#0ea5e9,#6366f1 60%,#a855f7);box-shadow:0 4px 14px rgba(99,102,241,.45);flex:none}
+.logo svg{width:19px;height:19px;color:#fff}
+.title small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+.iconbtn{border:1px solid var(--line);background:var(--panel);border-radius:9px;width:34px;height:34px;display:inline-grid;place-items:center;cursor:pointer;flex:none}
+.iconbtn:hover{background:var(--panel-2)}
+.iconbtn svg{width:18px;height:18px}
+.search{position:relative;margin-top:12px}
+.search input{width:100%;padding:10px 46px 10px 36px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2);outline:none}
+.search input:focus{border-color:var(--accent);background:var(--panel)}
+.search>svg{position:absolute;left:11px;top:11px;width:16px;height:16px;color:var(--muted)}
+.locbtn{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:34px;height:30px;border:0;border-radius:7px;background:none;color:var(--accent);display:grid;place-items:center;cursor:pointer}
+.locbtn:hover{background:var(--accent-soft)}.locbtn svg{width:18px;height:18px}
+.sugg{position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden;z-index:10;display:none}
+.sugg.open{display:block}
+.sugg button{display:block;width:100%;text-align:left;padding:9px 12px;border:0;background:none;cursor:pointer;border-bottom:1px solid var(--line)}
+.sugg button:last-child{border-bottom:0}
+.sugg button:hover,.sugg button.active{background:var(--accent-soft)}
+.sugg .sub{color:var(--muted);font-size:12px}
+.btn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:500;font-size:13px}
+.btn:hover{background:var(--panel-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn svg{width:15px;height:15px}
+.body{flex:1;overflow:auto;padding:12px 16px 16px}
+.tabs{display:flex;gap:4px;background:var(--panel-2);padding:3px;border-radius:10px;margin-bottom:12px}
+.tabs button{flex:1;border:0;background:none;padding:7px;border-radius:8px;cursor:pointer;font-weight:500;color:var(--muted)}
+.tabs button{position:relative}.tabdot{position:absolute;top:5px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--warn)}
+.tabs button.on{background:var(--panel);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.card{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:color-mix(in srgb,var(--panel) 60%,transparent);transition:border-color .2s}
+.card:not(.off){border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
+.card.off .card-body{display:none}
+.card-h{display:flex;align-items:center;gap:10px}
+.card-h .dot{width:12px;height:12px;border-radius:4px;flex:none}
+.card-h .name{font-weight:600;flex:1}
+.card-h .name small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.switch{position:relative;width:38px;height:22px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.switch span{position:absolute;inset:0;background:var(--line);border-radius:22px;cursor:pointer;transition:.2s}
+.switch span:before{content:"";position:absolute;width:16px;height:16px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.switch input:checked+span{background:var(--accent)}
+.switch input:checked+span:before{transform:translateX(16px)}
+.card-body{margin-top:10px;display:grid;gap:10px}
+.ctl{display:grid;grid-template-columns:86px 1fr auto;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
+.ctl output{min-width:62px;text-align:right;color:var(--text);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;background:none;padding:5px 6px;font-size:12px;cursor:pointer;color:var(--muted)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.legend{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;margin-top:2px}
+.legend i{height:8px;border-radius:2px;display:block}
+.legend-labels{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:3px}
+.legend-list{display:flex;gap:14px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.legend-list span{display:inline-flex;align-items:center;gap:6px}
+.legend-list i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.note{font-size:12px;color:var(--muted);line-height:1.5}
+.zoomhint{font-size:12px;color:var(--warn);display:none}
+.zoomhint.show{display:block}
+.basemaps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.basemaps button{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:8px 4px;cursor:pointer;font-size:12.5px}
+.basemaps button.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:600}
+h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:16px 0 8px;font-weight:600}
+h3:first-child{margin-top:0}
+/* report */
+.empty{text-align:center;color:var(--muted);padding:28px 10px}
+.empty svg{width:40px;height:40px;opacity:.5;margin-bottom:8px}
+.rep-h{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:10px}
+.rep-h .addr{font-weight:600}
+.rep-h .coords{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px}
+.tile{background:var(--panel-2);border-radius:10px;padding:9px 8px;text-align:center}
+.tile b{display:block;font-size:13px;margin-top:2px}
+.tile span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.tile.good b{color:var(--ok)} .tile.bad b{color:var(--bad)} .tile.mid b{color:var(--warn)}
+.sec{border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
+.sec-h{display:flex;align-items:center;gap:8px;padding:9px 12px;background:var(--panel-2);font-weight:600;font-size:13px}
+.sec-h .badge{margin-left:auto}
+.sec-b{padding:8px 12px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:left;color:var(--muted);font-weight:500;padding:4px 4px 6px 0;font-size:11.5px}
+td{padding:6px 4px 6px 0;border-top:1px solid var(--line);vertical-align:top}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+td.techs{white-space:nowrap}
+.badge{display:inline-block;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:600;background:var(--panel-2);color:var(--muted)}
+.badge.ok{background:rgba(22,163,74,.14);color:var(--ok)}
+.badge.bad{background:rgba(220,38,38,.12);color:var(--bad)}
+.badge.blue{background:var(--accent-soft);color:var(--accent)}
+.tech{display:inline-block;font-size:10.5px;font-weight:700;padding:1px 5px;border-radius:4px;margin-right:2px;border:1px solid var(--line);color:var(--muted)}
+.tech.on{border-color:transparent;background:var(--accent);color:#fff}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:12.5px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;overflow-wrap:anywhere}
+.spin{width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp 0.8s linear infinite;display:inline-block;vertical-align:middle}
+@keyframes sp{to{transform:rotate(360deg)}}
+.skel{height:12px;border-radius:6px;background:linear-gradient(90deg,var(--panel-2),var(--line),var(--panel-2));background-size:200% 100%;animation:sk 1.2s infinite;margin:6px 0}
+@keyframes sk{to{background-position:-200% 0}}
+.open-btn{position:fixed;top:12px;left:12px;z-index:4;box-shadow:var(--shadow);width:42px;height:42px;border-radius:12px}
+.status{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:12.5px;box-shadow:var(--shadow);z-index:6;display:none;align-items:center;gap:8px}
+.status.show{display:flex}
+.hud{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:4;pointer-events:none;transition:left .25s}
+.chip{border:1px solid var(--line);border-radius:12px;padding:6px 12px;box-shadow:var(--shadow);min-width:92px;text-align:center}
+.chip span{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+.chip b{display:block;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip b small{font-size:11px;color:var(--muted);font-weight:500}
+.chip.area{pointer-events:auto;cursor:pointer;font:inherit;color:inherit;max-width:190px}.chip.area span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip.area span::after{content:" ›"}.chip.area:hover{border-color:var(--accent)}.chip[hidden]{display:none}
+.maplegend{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:4;border:1px solid var(--line);border-radius:12px;padding:7px 12px 6px;box-shadow:var(--shadow);font-size:11px;color:var(--muted);transition:left .25s}
+.maplegend .bar{display:flex;height:8px;border-radius:4px;overflow:hidden;width:260px;margin:3px 0 2px}
+.maplegend .bar i{flex:1}
+.maplegend .lbl{display:flex;justify-content:space-between}
+.maplegend .ttl{display:flex;justify-content:space-between;gap:10px;font-weight:600;color:var(--text)}
+.maplegend .fib{display:inline-flex;gap:8px;font-weight:500;color:var(--muted)}
+.maplegend .fib i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:3px;vertical-align:0}
+.progress{position:fixed;top:0;left:0;height:2px;width:0;background:linear-gradient(90deg,#0ea5e9,#a855f7);z-index:20;transition:width .4s ease,opacity .4s;opacity:0;box-shadow:0 0 8px #6366f1}
+.progress.on{opacity:1;width:70%;transition:width 6s cubic-bezier(.1,.6,.2,1),opacity .2s}
+.progress.done{opacity:0;width:100%}
+.hoverbox{position:absolute;pointer-events:none;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:12px;box-shadow:var(--shadow);z-index:3;display:none;white-space:nowrap}
+.foot{border-top:1px solid var(--line);padding:8px 16px;font-size:11px;color:var(--muted)}
+.foot a{color:inherit}
+.maplibregl-ctrl-group{background:var(--panel)!important;border:1px solid var(--line);box-shadow:var(--shadow)!important}
+.maplibregl-ctrl-group button{background-color:var(--panel)}
+.maplibregl-ctrl-group button+button{border-top:1px solid var(--line)!important}
+:root[data-theme="dark"] .maplibregl-ctrl-icon{filter:invert(1)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .maplibregl-ctrl-icon{filter:invert(1)}}
+.maplibregl-ctrl-attrib{background:color-mix(in srgb,var(--panel) 80%,transparent)!important;color:var(--muted)}
+.maplibregl-ctrl-attrib a{color:var(--muted)!important}
+.pinwrap{position:relative;width:26px;height:34px}
+.pin{position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50% 50% 50% 0;background:linear-gradient(135deg,#0ea5e9,#6366f1);transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 3px 12px rgba(0,0,0,.4)}
+.pulse{position:absolute;left:50%;bottom:-6px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:rgba(56,189,248,.5);animation:pulse 1.8s ease-out infinite}
+@keyframes pulse{0%{transform:scale(.6);opacity:.9}100%{transform:scale(3.2);opacity:0}}
+.idtag{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media (max-width:900px){.hud .chip.opt{display:none}}
+@media (max-width:640px){
+  .hud{top:8px;left:8px!important;right:60px;transform:none;flex-wrap:wrap}.chip{min-width:0;padding:4px 8px}.chip b{font-size:12px}
+  .maplegend{display:none}
+  .panel{top:auto;left:0;right:0;bottom:0;width:100%;max-width:none;height:56vh;border-radius:16px 16px 0 0;border-left:0;border-right:0;border-bottom:0}
+  .panel.collapsed{transform:translateY(calc(100% - 64px))}
+  .open-btn{display:none!important}
+  .head{padding:10px 16px 8px}
+  .grab{width:40px;height:4px;border-radius:4px;background:var(--line);margin:0 auto 8px}
+}
+@media (min-width:641px){.grab{display:none}}
+
+/* features.js */
+.toast{position:fixed;right:60px;top:12px;max-width:340px;z-index:30;border:1px solid var(--line);border-radius:12px;padding:10px 14px;box-shadow:var(--shadow);font-size:13px;transform:translateY(-140%);transition:transform .3s;cursor:pointer}
+.toast.show{transform:none}
+.summary.four{grid-template-columns:repeat(4,1fr)}
+.summary.four .tile{padding:8px 4px}.summary.four .tile b{font-size:12.5px}
+.tile em{display:block;font-style:normal;font-size:10.5px;color:var(--muted);margin-top:1px}
+.select,.input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel-2);outline:none;min-width:0}
+.select:focus,.input:focus{border-color:var(--accent)}
+.rank{display:grid;gap:2px}
+.rrow{position:relative;display:grid;grid-template-columns:30px 1fr auto;gap:6px;align-items:center;padding:6px 8px;border:0;border-radius:8px;background:none;cursor:pointer;text-align:left;overflow:hidden}
+.rrow:hover,.rrow.sel{background:var(--accent-soft)}
+.rpos{color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums}
+.rname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.rval{font-weight:600;font-size:12.5px;font-variant-numeric:tabular-nums}
+.rbar{position:absolute;left:0;bottom:0;height:2px;background:var(--accent);opacity:.55;border-radius:2px}
+.mlegend .bar{display:flex;height:8px;border-radius:4px;overflow:hidden}.mlegend .bar i{flex:1}
+.mlegend .lbl{display:flex;justify-content:space-between;font-size:10.5px;color:var(--muted);margin-top:3px}
+.dist{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--panel-2);margin-top:4px}.dist i{display:block;height:100%}
+.spark{width:100%;height:auto;display:block;margin-top:4px}
+.qchart{width:100%;height:auto;display:block}.ctext{font-size:9px;fill:var(--muted)}
+.sec.muni{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.iconbtn.sm{width:24px;height:24px;border-radius:6px;font-size:11px;margin-left:6px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 10px}
+.chipbtn{border:1px solid var(--line);background:var(--panel-2);border-radius:6px;padding:2px 7px;font-size:11.5px;cursor:pointer;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;border-width:1.5px}
+.chipbtn:hover{background:var(--accent-soft)}
+.saved .sname{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.saved.changed{border-color:var(--warn)}
+.changes{margin-top:8px;display:grid;gap:6px;font-size:12px;background:color-mix(in srgb,var(--warn) 10%,transparent);border-radius:8px;padding:8px}
+.changes s{color:var(--muted)}
+.cmp{position:relative;height:16px;background:var(--panel-2);border-radius:8px;margin-top:6px}
+.cmp .band{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--accent) 28%,transparent);border-radius:8px;display:block}
+.cmp .mdot{position:absolute;top:2px;width:12px;height:12px;margin-left:-6px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.sttest{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:grid;gap:6px}
+.gauge{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px}
+.gauge div{background:var(--panel-2);border-radius:10px;padding:8px;text-align:center;transition:box-shadow .2s}
+.gauge div.on{box-shadow:0 0 0 2px var(--accent) inset}
+.gauge span{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.gauge b{font-size:15px;font-variant-numeric:tabular-nums}
+.btn[disabled]{opacity:.7;cursor:default}
+code{font-size:11.5px;background:var(--panel-2);padding:0 4px;border-radius:4px}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="hoverbox" id="hover"></div>
+<div class="progress" id="progress"></div>
+<div class="hud" id="hud">
+  <button class="chip glass area" id="hArea" title="Open area stats"><span id="hAreaName">Greece</span><b id="hAreaFiber">–</b></button>
+  <div class="chip glass"><span>Connected</span><b id="hAreaConn">–</b></div>
+  <div class="chip glass" id="hFiberChip" hidden><span>Fiber in view</span><b id="hFiber">–</b></div>
+  <div class="chip glass opt"><span>Best copper</span><b id="hCopper">–</b></div>
+  <div class="chip glass opt"><span>Best mobile</span><b id="hMobile">–</b></div>
+</div>
+<div class="maplegend glass" id="mapLegend">
+  <div class="ttl"><span>Max download (Mbps)</span><span class="fib"><span><i style="background:var(--fiber-on)"></i>fiber connected</span><span><i style="background:var(--fiber-off)"></i>not yet</span></span></div>
+  <div class="bar" data-bar></div>
+  <div class="lbl"><span>&lt;0.2</span><span>2</span><span>10</span><span>30</span><span>100</span><span>300</span><span>1000+</span></div>
+</div>
+<button class="iconbtn open-btn" id="openBtn" title="Show panel" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+
+<aside class="panel glass" id="panel">
+  <div class="head">
+    <div class="grab" id="grab"></div>
+    <div class="title">
+      <div class="brand"><div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0"/><circle cx="12" cy="19.5" r="1.2" fill="currentColor"/></svg></div>
+        <div><h1>Greece Broadband Map</h1><small>Fiber · Copper · Mobile · Cabinets</small></div></div>
+      <div style="display:flex;gap:6px">
+        <button class="iconbtn" id="themeBtn" title="Toggle dark mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+        <button class="iconbtn" id="closeBtn" title="Hide panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+      </div>
+    </div>
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input id="q" type="search" placeholder="Address, KV 442-206 or box BEP00212" autocomplete="off" spellcheck="false">
+      <button class="locbtn" id="locBtn" title="My location" aria-label="Check my location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg></button>
+      <div class="sugg" id="sugg"></div>
+    </div>
+  </div>
+  <div class="body">
+    <div class="tabs"><button data-tab="layers" class="on">Layers</button><button data-tab="report">Report</button><button data-tab="areas">Areas</button><button data-tab="saved">Saved<i class="tabdot" id="savedDot" hidden></i></button></div>
+
+    <section id="tab-layers">
+      <h3>Coverage layers</h3>
+
+      <div class="card" id="card-fiber">
+        <div class="card-h"><span class="dot" style="background:var(--fiber-on)"></span>
+          <div class="name">Fiber (FTTH/B)<small>Buildings passed by fiber</small></div>
+          <label class="switch"><input type="checkbox" data-layer="fiber"><span></span></label></div>
+        <div class="card-body">
+          <div class="legend-list"><span><i style="background:var(--fiber-on)"></i>Connected</span><span><i style="background:var(--fiber-off)"></i>Passed, not connected</span></div>
+          <div class="ctl"><span>Show</span><div class="seg" id="fiberFilter"><button data-v="all" class="on">All</button><button data-v="1">Connected</button><button data-v="0">Not conn.</button></div><span></span></div>
+          <div class="ctl"><span>Opacity</span><input type="range" min="0.1" max="1" step="0.05" value="0.85" data-op="fiber"><output>85%</output></div>
+          <div class="note">Zoomed out: density of a 10% sample. Every building shows from zoom 14. <b id="fiberCount"></b></div>
+        </div>
+      </div>
+
+      <div class="card" id="card-copper">
+        <div class="card-h"><span class="dot" style="background:var(--s6)"></span>
+          <div class="name">Copper / VDSL<small>Max. download speed per area</small></div>
+          <label class="switch"><input type="checkbox" data-layer="copper"><span></span></label></div>
+        <div class="card-body">
+          <div><div class="legend" data-legend></div><div class="legend-labels"><span>&lt;0.2</span><span>2</span><span>30</span><span>300</span><span>1G+ Mbps</span></div></div>
+          <div class="ctl"><span>Min. speed</span><input type="range" min="1" max="8" step="1" value="1" data-min="copper"><output>any</output></div>
+          <div class="ctl"><span>Opacity</span><input type="range" min="0.1" max="1" step="0.05" value="0.55" data-op="copper"><output>55%</output></div>
+        </div>
+      </div>
+
+      <div class="card" id="card-mobile">
+        <div class="card-h"><span class="dot" style="background:var(--s8)"></span>
+          <div class="name">Mobile (3G/4G/5G)<small>Best max. download, outdoor model</small></div>
+          <label class="switch"><input type="checkbox" data-layer="mobile"><span></span></label></div>
+        <div class="card-body">
+          <div><div class="legend" data-legend></div><div class="legend-labels"><span>&lt;0.2</span><span>2</span><span>30</span><span>300</span><span>1G+ Mbps</span></div></div>
+          <div class="ctl"><span>Min. speed</span><input type="range" min="1" max="8" step="1" value="1" data-min="mobile"><output>any</output></div>
+          <div class="ctl"><span>Opacity</span><input type="range" min="0.1" max="1" step="0.05" value="0.5" data-op="mobile"><output>50%</output></div>
+          <div class="note">1 km grid when zoomed out, 100 m grid from zoom 11.</div>
+        </div>
+      </div>
+
+      <div class="card" id="card-ids">
+        <div class="card-h"><span class="dot" style="background:linear-gradient(135deg,#0ea5e9,#a855f7)"></span>
+          <div class="name">Box numbers<small>Street cabinets (KV), fiber BEP boxes, mobile box speeds</small></div>
+          <label class="switch"><input type="checkbox" data-layer="ids"><span></span></label></div>
+        <div class="card-body"><div class="note"><b>KV 442-206</b> = exchange 442, street cabinet 206 (copper area, from zoom 14). <b>Exch. 442</b> = lines fed straight from the exchange. Fiber BEP (building box) IDs show from zoom 17; mobile 100 m box speeds from zoom 15.</div></div>
+      </div>
+
+      <div class="card" id="card-tests">
+        <div class="card-h"><span class="dot" style="background:#fff;border:3px solid var(--s7)"></span>
+          <div class="name">Speed tests<small>Real results measured by users of this map</small></div>
+          <label class="switch"><input type="checkbox" data-layer="tests"><span></span></label></div>
+        <div class="card-body"><div class="note" id="testsNote">Circles are coloured by measured download, on the same scale. Run a test from any location report.</div></div>
+      </div>
+
+      <h3>Basemap</h3>
+      <div class="basemaps" id="basemaps"><button data-b="auto" class="on">Auto</button><button data-b="streets">Streets</button><button data-b="satellite">Satellite</button></div>
+
+      <h3>How to use</h3>
+      <div class="note">Click anywhere on the map, or search an address, to get a <b>location report</b>: every operator, its technology and its speeds at that spot. The URL updates as you go, so you can copy it to share the exact view.</div>
+    </section>
+
+    <section id="tab-areas" hidden><div id="areas"><div class="empty"><span class="spin"></span><div>Loading municipality stats…</div></div></div></section>
+    <section id="tab-saved" hidden><div id="saved"></div></section>
+
+    <section id="tab-report" hidden>
+      <div id="report"><div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg><div>Click the map or search an address<br>to see what's available there.</div></div></div>
+    </section>
+  </div>
+  <div class="foot">Data: <a href="https://www.broadband-assist.gov.gr/public/" target="_blank" rel="noopener">broadband-assist.gov.gr</a> (EETT/NGA), loaded live. Coverage is indicative; confirm with your provider.</div>
+</aside>
+<div class="status glass" id="status"><span class="spin"></span><span id="statusText">Loading…</span></div>
+
+<script>
+(() => {
+const SRC = 'https://www.broadband-assist.gov.gr';
+const TILE = l => `${SRC}/tiles/nga-map/${l}/{z}/{x}/{y}.pbf`;
+// The upstream API sends a broken CORS header, so detail lookups go through serve.py's /api proxy.
+const API = location.protocol.startsWith('http') ? 'api' : null;
+
+const SPEED = ['', '< 0.2 Mbps', '0.2–2 Mbps', '2–10 Mbps', '10–30 Mbps', '30–100 Mbps', '100–300 Mbps', '300–1000 Mbps', '≥ 1 Gbps'];
+const SPEED_SHORT = ['any', '0.2+', '0.2+', '2+', '10+', '30+', '100+', '300+', '1000+'];
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const ramp = () => [1,2,3,4,5,6,7,8].map(i => css('--s' + i));
+
+// Tiny hook bus so features.js can extend the map without touching this file's internals.
+const BB = window.BB = { _h: {}, _e: {},
+  on(ev, f) { (this._e[ev] ||= []).push(f); }, emit(ev, ...a) { (this._e[ev] || []).forEach(f => { try { f(...a); } catch (e) { console.error(ev, e); } }); },
+  use(name, f) { (this._h[name] ||= []).push(f); },
+  hook(name, init, ...a) { const fs = this._h[name] || []; if (Array.isArray(init)) return fs.flatMap(f => { try { return f(...a) || []; } catch (e) { console.error(name, e); return []; } });
+    if (init === false) return fs.some(f => f(...a)); return Object.assign({}, ...fs.map(f => f(...a) || {})); },
+  async hookAsync(name, ...a) { const r = await Promise.all((this._h[name] || []).map(f => Promise.resolve(f(...a)).catch(() => []))); return r.flat(); } };
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------- state & URL ----------
+const state = { fiber: true, copper: true, mobile: false, ids: false, tests: false, areas: false, fiberFilter: 'all', min: {copper: 1, mobile: 1},
+  op: {fiber: .85, copper: .55, mobile: .5}, base: 'auto', theme: null, pin: null };
+
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  const out = {};
+  if (p.get('map')) { const [z, lat, lng] = p.get('map').split('/').map(Number); if (!isNaN(z)) out.view = {zoom: z, center: [lng, lat]}; }
+  if (p.has('layers')) { const l = p.get('layers').split(','); state.fiber = l.includes('f'); state.copper = l.includes('c'); state.mobile = l.includes('m'); state.ids = l.includes('n'); state.tests = l.includes('t'); state.areas = l.includes('a'); }
+  if (p.get('base')) state.base = p.get('base');
+  if (p.get('pin')) { const [lat, lng] = p.get('pin').split(',').map(Number); if (!isNaN(lat)) state.pin = [lng, lat]; }
+  return out;
+}
+let hashTimer;
+function writeHash(now) {
+  clearTimeout(hashTimer);
+  const doWrite = () => {
+    const c = map.getCenter(), p = new URLSearchParams();
+    p.set('map', `${map.getZoom().toFixed(2)}/${c.lat.toFixed(5)}/${c.lng.toFixed(5)}`);
+    p.set('layers', [state.fiber && 'f', state.copper && 'c', state.mobile && 'm', state.ids && 'n', state.tests && 't', state.areas && 'a'].filter(Boolean).join(','));
+    if (state.base !== 'auto') p.set('base', state.base);
+    if (state.pin) p.set('pin', `${state.pin[1].toFixed(6)},${state.pin[0].toFixed(6)}`);
+    history.replaceState(null, '', '#' + p.toString().replace(/%2F/g, '/').replace(/%2C/g, ','));
+  };
+  now === true ? doWrite() : (hashTimer = setTimeout(doWrite, 250));
+}
+const init = readHash();
+
+// ---------- theme ----------
+const mq = matchMedia('(prefers-color-scheme: dark)');
+const isDark = () => state.theme ? state.theme === 'dark' : mq.matches;
+try { state.theme = localStorage.getItem('bbmap-theme'); } catch (e) {}
+if (state.theme) document.documentElement.dataset.theme = state.theme;
+
+// ---------- basemap (OpenFreeMap: free, no API key) ----------
+const OFM = s => `https://tiles.openfreemap.org/styles/${s}`;
+function styleUrl() {
+  if (state.base === 'streets') return OFM('liberty');
+  if (state.base === 'satellite') return OFM('dark');
+  return OFM(isDark() ? 'dark' : 'positron');
+}
+
+const map = new maplibregl.Map({
+  container: 'map',
+  center: init.view?.center || [23.9, 38.3],
+  zoom: init.view?.zoom ?? 6,
+  maxBounds: [[16, 32.5], [32, 43.5]],
+  minZoom: 4.5, maxZoom: 19,
+  hash: false, attributionControl: false,
+  style: { version: 8, sources: {}, layers: [] },
+});
+map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: 'Coverage © broadband-assist.gov.gr' }), 'bottom-right');
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+map.dragRotate.disable(); map.touchZoomRotate.disableRotation();
+
+// Swap the basemap while keeping coverage layers between basemap and labels.
+function setBasemap() {
+  map.setStyle(styleUrl(), {
+    diff: false,  // full reload so 'style.load' fires (diff mode skips it)
+    transformStyle: (_prev, next) => {
+      let layers = next.layers;
+      const sources = { ...next.sources, ...coverageSources() };
+      if (state.base === 'satellite') {
+        sources.esri = { type: 'raster', tileSize: 256, maxzoom: 19, attribution: 'Imagery © Esri',
+          tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'] };
+        layers = [{ id: 'esri', type: 'raster', source: 'esri' },
+          ...layers.filter(l => l.type === 'symbol' || /boundary/.test(l.id)).map(l => l.type !== 'symbol' || !l.layout?.['text-field'] ? l :
+            { ...l, paint: { ...l.paint, 'text-color': '#ffffff', 'text-halo-color': 'rgba(0,0,0,0.85)', 'text-halo-width': 1.4 } })];
+      }
+      if (state.base === 'auto' && isDark())  // brighter labels so they read over the coverage colours
+        layers = layers.map(l => l.type === 'symbol' && l.layout?.['text-field']
+          ? { ...l, paint: { ...l.paint, 'text-color': '#dfe6ee', 'text-halo-color': 'rgba(13,17,23,0.9)', 'text-halo-width': 1.3 } } : l);
+      const fonts = layers.map(l => l.layout?.['text-font']).filter(f => Array.isArray(f) && typeof f[0] === 'string');
+      const font = fonts.find(f => /Regular/.test(f[0])) || ['Noto Sans Regular'];
+      const water = state.base === 'satellite' ? '#08131f' : (typeof next.layers.find(l => l.id === 'water')?.paint?.['fill-color'] === 'string' ? next.layers.find(l => l.id === 'water').paint['fill-color'] : (isDark() ? '#0b1220' : '#d4dee6'));
+      sources.neighbours = { type: 'geojson', data: 'neighbours.json' };
+      sources.greece = { type: 'geojson', data: 'greece.json' };
+      Object.assign(sources, BB.hook('sources'));
+      // Coverage goes above every basemap shape (buildings, roads) and below all labels, so
+      // fiber points are never hidden under a building. Basemap order is kept within each group.
+      const shapes = layers.filter(l => l.type !== 'symbol'), labels = layers.filter(l => l.type === 'symbol');
+      return { ...next, sources, layers: [...shapes, ...BB.hook('layersBelow', []), ...coverageLayers(), ...BB.hook('layersMid', []), ...labels, ...idLayers(font), ...maskLayers(water), ...BB.hook('layersTop', [], font)] };
+    }
+  });
+}
+
+// ---------- coverage layers ----------
+const speedColor = () => ['match', ['get', 'max_down_speed'], ...ramp().flatMap((c, i) => [i + 1, c]), 'rgba(0,0,0,0)'];
+const LAYERS = {
+  fiber: ['fiber-heat', 'fiber-sample', 'fiber-glow', 'fiber-pts'],
+  copper: ['copper-fill', 'copper-line'],
+  mobile: ['mobile-coarse', 'mobile-fine', 'mobile-grid'],
+};
+
+// Hide neighbouring countries: paint their land in the sea colour, above everything (incl. their labels).
+const maskLayers = water => [
+  { id: 'greece-glow', type: 'line', source: 'greece', maxzoom: 10,
+    paint: { 'line-color': css('--accent'), 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 3, 9, 8], 'line-blur': ['interpolate', ['linear'], ['zoom'], 5, 3, 9, 8],
+             'line-opacity': ['interpolate', ['linear'], ['zoom'], 5, 0.35, 9.5, 0] } },
+  { id: 'mask-neighbours', type: 'fill', source: 'neighbours', paint: { 'fill-color': water, 'fill-opacity': 1, 'fill-antialias': true } },
+];
+const SPEED_LBL = ['match', ['get', 'max_down_speed'], 1, '<0.2', 2, '0.2+', 3, '2+', 4, '10+', 5, '30+', 6, '100+', 7, '300+', 8, '1000+', ''];
+function idLayers(font) {
+  const dark = isDark() || state.base === 'satellite';
+  const txt = { 'text-color': dark ? '#e6edf6' : '#0f172a', 'text-halo-color': dark ? 'rgba(7,11,20,.9)' : 'rgba(255,255,255,.95)', 'text-halo-width': 1.4 };
+  const vis = k => ({ visibility: state.ids && state[k] ? 'visible' : 'none' });
+  return [
+    { id: 'mobile-nums', type: 'symbol', source: 'mob100', 'source-layer': 'grid_square2sql', minzoom: 15,
+      layout: { ...vis('mobile'), 'text-field': SPEED_LBL, 'text-font': font, 'text-size': ['interpolate', ['linear'], ['zoom'], 15, 10, 18, 14], 'symbol-placement': 'point' },
+      paint: { ...txt, 'text-opacity': 0.85 } },
+    { id: 'copper-ids', type: 'symbol', source: 'copper', 'source-layer': 'a3a_wiredcoverareacopper', minzoom: 14,
+      layout: { ...vis('copper'), 'text-field': ['format',
+          ['case', ['in', '-', ['get', 'coverid']], ['concat', 'KV ', ['get', 'coverid']], ['concat', 'Exch. ', ['get', 'coverid']]], { 'font-scale': 1 },
+          '\n', {}, ['concat', SPEED_LBL, ' Mbps'], { 'font-scale': 0.85 }],
+        'text-font': font, 'text-size': 11.5, 'text-padding': 6 },
+      paint: txt },
+    { id: 'fiber-ids', type: 'symbol', source: 'ftth', 'source-layer': 'a3b_coverpointftthcoax3', minzoom: 17,
+      layout: { ...vis('fiber'), 'text-field': ['get', 'coverid'], 'text-font': font, 'text-size': 10, 'text-anchor': 'left', 'text-offset': [0.9, 0], 'text-padding': 1 },
+      paint: txt },
+  ];
+}
+const ID_LAYERS = { fiber: 'fiber-ids', copper: 'copper-ids', mobile: 'mobile-nums' };
+
+const coverageSources = () => ({
+  copper: { type: 'vector', tiles: [TILE('a3a_wiredcoverareacopper')], minzoom: 4, maxzoom: 15 },
+  mob1k: { type: 'vector', tiles: [TILE('grid_square1000sql')], minzoom: 5, maxzoom: 12 },
+  mob100: { type: 'vector', tiles: [TILE('grid_square2sql')], minzoom: 11, maxzoom: 15 },
+  'ftth-sample': { type: 'vector', tiles: [TILE('a3b_coverpointftthcoax_normal_dist_10th')], minzoom: 4, maxzoom: 12 },
+  ftth: { type: 'vector', tiles: [TILE('a3b_coverpointftthcoax3')], minzoom: 14, maxzoom: 15 },
+});
+
+function coverageLayers() {
+  const vis = k => ({ visibility: state[k] ? 'visible' : 'none' });
+  return [
+    { id: 'mobile-coarse', type: 'fill', source: 'mob1k', 'source-layer': 'grid_square1000sql', maxzoom: 11, layout: vis('mobile'),
+      paint: { 'fill-color': speedColor(), 'fill-opacity': state.op.mobile, 'fill-antialias': false } },
+    { id: 'mobile-fine', type: 'fill', source: 'mob100', 'source-layer': 'grid_square2sql', minzoom: 11, layout: vis('mobile'),
+      paint: { 'fill-color': speedColor(), 'fill-opacity': state.op.mobile, 'fill-antialias': false } },
+    { id: 'mobile-grid', type: 'line', source: 'mob100', 'source-layer': 'grid_square2sql', minzoom: 14, layout: vis('mobile'),
+      paint: { 'line-color': isDark() ? 'rgba(255,255,255,.18)' : 'rgba(15,23,42,.18)', 'line-width': 0.6 } },
+    { id: 'copper-fill', type: 'fill', source: 'copper', 'source-layer': 'a3a_wiredcoverareacopper', layout: vis('copper'),
+      paint: { 'fill-color': speedColor(), 'fill-opacity': state.op.copper, 'fill-antialias': false } },
+    { id: 'copper-line', type: 'line', source: 'copper', 'source-layer': 'a3a_wiredcoverareacopper', minzoom: 12, layout: vis('copper'),
+      paint: { 'line-color': speedColor(), 'line-width': 0.6, 'line-opacity': 0.6 } },
+    { id: 'fiber-heat', type: 'heatmap', source: 'ftth-sample', 'source-layer': 'a3b_coverpointftthcoax_normal_dist_10th', maxzoom: 11, layout: vis('fiber'),
+      paint: {
+        'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 5, 0.35, 11, 1.2],
+        'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 5, 2, 8, 4, 11, 8],
+        'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'],
+          0, 'rgba(37,99,235,0)', 0.2, 'rgba(96,165,250,.35)', 0.5, 'rgba(59,130,246,.65)', 0.8, 'rgba(37,99,235,.85)', 1, 'rgba(30,64,175,.95)'],
+        'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 10, state.op.fiber, 11, 0]
+      } },
+    { id: 'fiber-sample', type: 'circle', source: 'ftth-sample', 'source-layer': 'a3b_coverpointftthcoax_normal_dist_10th', minzoom: 10, maxzoom: 14, layout: vis('fiber'),
+      paint: fiberCirclePaint([10, 1.6, 13, 3]) },
+    { id: 'fiber-glow', type: 'circle', source: 'ftth', 'source-layer': 'a3b_coverpointftthcoax3', minzoom: 14, layout: vis('fiber'),
+      paint: { 'circle-color': ['case', ['==', ['get', 'connstat'], 1], css('--fiber-on'), css('--fiber-off')],
+               'circle-radius': ['interpolate', ['linear'], ['zoom'], 14, 6, 16, 11, 19, 20], 'circle-blur': 1, 'circle-opacity': 0.35 * state.op.fiber } },
+    { id: 'fiber-pts', type: 'circle', source: 'ftth', 'source-layer': 'a3b_coverpointftthcoax3', minzoom: 14, layout: vis('fiber'),
+      paint: fiberCirclePaint([14, 3.5, 16, 6, 19, 10]) },
+  ];
+}
+function fiberCirclePaint(stops) {
+  return {
+    'circle-color': ['case', ['==', ['get', 'connstat'], 1], css('--fiber-on'), css('--fiber-off')],
+    'circle-radius': ['interpolate', ['linear'], ['zoom'], ...stops],
+    'circle-opacity': state.op.fiber,
+    'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 13, 0, 14, 0.6, 16, 1.2],
+    'circle-stroke-color': isDark() ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.9)',
+  };
+}
+
+function applyAll() {
+  for (const k of [...Object.keys(LAYERS), 'ids', 'tests']) {
+    $(`#card-${k}`).classList.toggle('off', !state[k]);
+    $(`input[data-layer=${k}]`).checked = state[k];
+  }
+  writeHash();
+  if (!map.getLayer('copper-fill')) return;  // style still loading; layers are built from state
+  for (const k of Object.keys(LAYERS)) LAYERS[k].forEach(id => map.setLayoutProperty(id, 'visibility', state[k] ? 'visible' : 'none'));
+  for (const [k, id] of Object.entries(ID_LAYERS)) map.setLayoutProperty(id, 'visibility', state.ids && state[k] ? 'visible' : 'none');
+  // filters
+  const ff = state.fiberFilter === 'all' ? null : ['==', ['get', 'connstat'], +state.fiberFilter];
+  ['fiber-sample', 'fiber-pts', 'fiber-heat', 'fiber-glow', 'fiber-ids'].forEach(id => map.setFilter(id, ff));
+  const mf = k => state.min[k] > 1 ? ['>=', ['get', 'max_down_speed'], state.min[k]] : null;
+  ['copper-fill', 'copper-line'].forEach(id => map.setFilter(id, mf('copper')));
+  ['mobile-coarse', 'mobile-fine', 'mobile-nums'].forEach(id => map.setFilter(id, mf('mobile')));
+  map.setFilter('copper-ids', mf('copper'));
+  // opacity
+  ['fiber-sample', 'fiber-pts'].forEach(id => map.setPaintProperty(id, 'circle-opacity', state.op.fiber));
+  map.setPaintProperty('fiber-glow', 'circle-opacity', 0.35 * state.op.fiber);
+  map.setPaintProperty('fiber-heat', 'heatmap-opacity', ['interpolate', ['linear'], ['zoom'], 10, state.op.fiber, 11, 0]);
+  map.setPaintProperty('copper-fill', 'fill-opacity', state.op.copper);
+  ['mobile-coarse', 'mobile-fine'].forEach(id => map.setPaintProperty(id, 'fill-opacity', state.op.mobile));
+  BB.emit('apply');
+}
+function recolor() {
+  if (!map.getLayer('copper-fill')) return;
+  const sc = speedColor();
+  ['copper-fill', 'mobile-coarse', 'mobile-fine'].forEach(id => map.setPaintProperty(id, 'fill-color', sc));
+  map.setPaintProperty('copper-line', 'line-color', sc);
+  ['fiber-sample', 'fiber-pts', 'fiber-glow'].forEach(id => {
+    map.setPaintProperty(id, 'circle-color', ['case', ['==', ['get', 'connstat'], 1], css('--fiber-on'), css('--fiber-off')]);
+    if (id !== 'fiber-glow') map.setPaintProperty(id, 'circle-stroke-color', isDark() ? 'rgba(0,0,0,.6)' : 'rgba(255,255,255,.9)');
+  });
+}
+
+// ---------- UI wiring ----------
+$$('[data-bar]').forEach(el => el.innerHTML = [1,2,3,4,5,6,7,8].map(i => `<i style="background:var(--s${i})" title="${SPEED[i]}"></i>`).join(''));
+$$('[data-legend]').forEach(el => el.innerHTML = [1,2,3,4,5,6,7,8].map(i => `<i style="background:var(--s${i})" title="${SPEED[i]}"></i>`).join(''));
+$$('input[data-layer]').forEach(inp => inp.addEventListener('change', () => { state[inp.dataset.layer] = inp.checked; applyAll(); }));
+$$('input[data-op]').forEach(inp => inp.addEventListener('input', () => { state.op[inp.dataset.op] = +inp.value; inp.nextElementSibling.textContent = Math.round(inp.value * 100) + '%'; applyAll(); }));
+$$('input[data-min]').forEach(inp => inp.addEventListener('input', () => { state.min[inp.dataset.min] = +inp.value; inp.nextElementSibling.textContent = +inp.value === 1 ? 'any' : SPEED_SHORT[inp.value] + ' Mbps'; applyAll(); }));
+$$('#fiberFilter button').forEach(b => b.addEventListener('click', () => {
+  $$('#fiberFilter button').forEach(x => x.classList.toggle('on', x === b)); state.fiberFilter = b.dataset.v; applyAll(); }));
+$$('#basemaps button').forEach(b => { b.classList.toggle('on', b.dataset.b === state.base);
+  b.addEventListener('click', () => { $$('#basemaps button').forEach(x => x.classList.toggle('on', x === b)); state.base = b.dataset.b; setBasemap(); writeHash(); }); });
+$$('.tabs button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+function showTab(t) { $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); ['layers', 'report', 'areas', 'saved'].forEach(k => $('#tab-' + k).hidden = t !== k); BB.emit('tab', t); }
+
+const panel = $('#panel');
+const mobileView = () => innerWidth <= 640;
+function setCollapsed(c) {
+  panel.classList.toggle('collapsed', c); $('#openBtn').style.display = c && !mobileView() ? 'grid' : 'none';
+  if (!mobileView()) { const x = c ? '50%' : 'calc(50% + 192px)'; $('#hud').style.left = x; $('#mapLegend').style.left = x; }
+  map.setPadding(mobileView() ? { top: 0, left: 0, right: 0, bottom: c ? 64 : Math.round(innerHeight * 0.56) } : { top: 0, right: 0, bottom: 0, left: c ? 0 : 384 });
+}
+$('#closeBtn').onclick = () => setCollapsed(true);
+$('#openBtn').onclick = () => setCollapsed(false);
+$('#grab').onclick = () => setCollapsed(!panel.classList.contains('collapsed'));
+$('.head').addEventListener('click', e => { if (mobileView() && panel.classList.contains('collapsed') && !e.target.closest('input,button')) setCollapsed(false); });
+
+$('#themeBtn').onclick = () => {
+  state.theme = isDark() ? 'light' : 'dark';
+  document.documentElement.dataset.theme = state.theme;
+  try { localStorage.setItem('bbmap-theme', state.theme); } catch (e) {}
+  setBasemap();
+};
+mq.addEventListener('change', () => { if (!state.theme) setBasemap(); });
+
+const status = (txt) => { $('#status').classList.toggle('show', !!txt); if (txt) $('#statusText').textContent = txt; };
+
+// ---------- loading indicator ----------
+const prog = $('#progress');
+map.on('dataloading', () => { if (!prog.classList.contains('on')) { prog.classList.remove('done'); void prog.offsetWidth; prog.classList.add('on'); } });
+map.on('idle', () => { prog.classList.remove('on'); prog.classList.add('done'); if (!inspecting) status(null); updateFiberCount(); updateHud(); });
+
+function bestSpeed(layers) {
+  layers = layers.filter(id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') === 'visible' && map.getZoom() >= (map.getLayer(id).minzoom || 0) && map.getZoom() < (map.getLayer(id).maxzoom || 99));
+  if (!layers.length) return 0;
+  let best = 0;
+  for (const f of map.queryRenderedFeatures({ layers })) { const v = f.properties.max_down_speed; if (v > best) best = v; if (best === 8) break; }
+  return best;
+}
+const SPEED_HUD = ['–', '<0.2', '0.2–2', '2–10', '10–30', '30–100', '100–300', '300–1000', '1000+'];
+function updateHud() {
+  if (!ready()) return;
+  const c = bestSpeed(['copper-fill']), m = bestSpeed(['mobile-coarse', 'mobile-fine']);
+  $('#hCopper').innerHTML = state.copper ? (c ? `${SPEED_HUD[c]} <small>Mbps</small>` : 'none') : '<small>layer off</small>';
+  $('#hMobile').innerHTML = state.mobile ? (m ? `${SPEED_HUD[m]} <small>Mbps</small>` : 'none') : '<small>layer off</small>';
+}
+map.on('error', e => { if (e?.error?.status === 404) return; console.warn(e.error || e); });
+map.on('moveend', () => writeHash());
+
+function updateFiberCount() {
+  const el = $('#fiberCount'), hf = $('#hFiber');
+  $('#hFiberChip').hidden = !(state.fiber && map.getZoom() >= 14);
+  if (!ready() || !state.fiber || map.getZoom() < 14) { el.textContent = ''; hf.innerHTML = state.fiber ? '<small>zoom in to 14+</small>' : '<small>layer off</small>'; return; }
+  const fs = map.queryRenderedFeatures({ layers: ['fiber-pts'] });
+  const seen = new Set(); let on = 0;
+  for (const f of fs) { const id = f.properties.coverid; if (seen.has(id)) continue; seen.add(id); if (f.properties.connstat === 1) on++; }
+  el.textContent = seen.size ? `In view: ${seen.size.toLocaleString()} buildings, ${on.toLocaleString()} connected (${Math.round(on / seen.size * 100)}%).` : '';
+  hf.innerHTML = seen.size ? `${seen.size.toLocaleString()} <small>· ${Math.round(on / seen.size * 100)}% conn.</small>` : 'none';
+}
+
+// ---------- hover tooltip ----------
+const hover = $('#hover');
+let hoverEvent = null;
+map.on('mousemove', e => {
+  const queued = hoverEvent; hoverEvent = e;
+  if (!queued) requestAnimationFrame(() => { const ev = hoverEvent; hoverEvent = null; if (ev && !map.isMoving()) drawHover(ev); });
+});
+function drawHover(e) {
+  const layers = ['fiber-pts', 'fiber-sample', 'mobile-fine', 'mobile-coarse', 'copper-fill'].filter(id => map.getLayer(id) && map.getLayoutProperty(id, 'visibility') === 'visible');
+  const fs = layers.length ? map.queryRenderedFeatures(e.point, { layers }) : [];
+  map.getCanvas().style.cursor = 'crosshair';
+  if (!fs.length) { hover.style.display = 'none'; BB.emit('hover', e); return; }
+  const parts = []; const got = new Set();
+  for (const f of fs) {
+    const L = f.layer.id;
+    if (L.startsWith('fiber') && !got.has('f')) { got.add('f'); parts.push(`<b>Fiber</b> ${f.properties.connstat === 1 ? 'connected' : 'passed, not connected'}`); }
+    if (L === 'copper-fill' && !got.has('c')) { got.add('c'); parts.push(`<b>Copper</b> ${SPEED[f.properties.max_down_speed] || '—'} <span style="color:var(--muted)">· ${String(f.properties.coverid).includes('-') ? 'KV ' : 'Exch. '}${esc(f.properties.coverid)}</span>`); }
+    if (L.startsWith('mobile') && !got.has('m')) { got.add('m'); parts.push(`<b>Mobile</b> ${SPEED[f.properties.max_down_speed] || '—'}`); }
+  }
+  hover.innerHTML = parts.join('<br>') + '<br><span style="color:var(--muted)">Click for full report</span>';
+  hover.style.display = 'block';
+  const x = Math.min(e.point.x + 14, innerWidth - hover.offsetWidth - 8);
+  hover.style.left = x + 'px'; hover.style.top = (e.point.y + 14) + 'px';
+  BB.emit('hover', e);  // lets features.js override the tooltip
+}
+map.on('mouseout', () => { hoverEvent = null; hover.style.display = 'none'; });
+
+// ---------- location report ----------
+let marker = null, inspecting = false, reqId = 0;
+function placePin(lngLat) {
+  const el = document.createElement('div'); el.className = 'pinwrap'; el.innerHTML = '<div class="pulse"></div><div class="pin"></div>';
+  marker?.remove();
+  marker = new maplibregl.Marker({ element: el, anchor: 'bottom', offset: [0, 0], draggable: true }).setLngLat(lngLat).addTo(map);
+  marker.on('dragend', () => inspect(marker.getLngLat(), { fly: false }));
+}
+const waitIdle = (ms = 10000) => new Promise(r => { const t = setTimeout(r, ms); map.once('idle', () => { clearTimeout(t); r(); }); map.triggerRepaint(); });
+
+async function inspect(lngLat, { fly = true, label = null, coverid = null } = {}) {
+  const id = ++reqId;
+  lngLat = maplibregl.LngLat.convert(lngLat);
+  state.pin = [lngLat.lng, lngLat.lat]; placePin(lngLat); writeHash();
+  showTab('report'); if (mobileView()) setCollapsed(false);
+  renderReportLoading(lngLat, label);
+  inspecting = true; status('Checking coverage at this spot…');
+
+  if (map.getZoom() < 15 || fly) {
+    if (map.getZoom() < 15 || !map.getBounds().contains(lngLat)) {
+      map.flyTo({ center: lngLat, zoom: Math.max(15.5, map.getZoom()), speed: 1.6, essential: true });
+      await new Promise(r => map.once('moveend', r));
+    }
+  }
+  await whenReady();
+  if (id !== reqId) return;
+  // temporarily show hidden layers invisibly so we can query them
+  const temp = [];
+  for (const [k, ids] of Object.entries(LAYERS)) if (!state[k]) ids.forEach(lid => { map.setLayoutProperty(lid, 'visibility', 'visible'); temp.push(lid); });
+  const savedOp = {};
+  if (temp.length) {
+    for (const lid of temp) {
+      const prop = { fill: 'fill-opacity', circle: 'circle-opacity', line: 'line-opacity', heatmap: 'heatmap-opacity' }[map.getLayer(lid).type];
+      savedOp[lid] = [prop, map.getPaintProperty(lid, prop)]; map.setPaintProperty(lid, prop, 0);
+    }
+  }
+  if (temp.length || !map.areTilesLoaded()) await waitIdle();
+  // the official tile server can be slow: never read "no fiber" off tiles that haven't arrived yet
+  for (let i = 0; i < 4 && !map.areTilesLoaded() && id === reqId; i++) await waitIdle(5000);
+  if (id !== reqId) return;
+  const tilesOk = map.areTilesLoaded();
+
+  const pt = map.project(lngLat);
+  const at = layers => map.queryRenderedFeatures(pt, { layers });
+  const near = (layers, r) => map.queryRenderedFeatures([[pt.x - r, pt.y - r], [pt.x + r, pt.y + r]], { layers });
+  const copperF = at(['copper-fill'])[0];
+  const mobileF = at(['mobile-fine'])[0];
+  const fiberNear = near(['fiber-pts'], 40);
+  // restore
+  for (const lid of temp) { map.setPaintProperty(lid, savedOp[lid][0], savedOp[lid][1]); map.setLayoutProperty(lid, 'visibility', 'none'); }
+
+  // nearest fiber point + stats within the box
+  const seen = new Map();
+  for (const f of fiberNear) if (!seen.has(f.properties.coverid)) seen.set(f.properties.coverid, f);
+  let nearest = null, best = Infinity;
+  for (const f of seen.values()) { const p = map.project(f.geometry.coordinates); const d = Math.hypot(p.x - pt.x, p.y - pt.y); if (d < best) { best = d; nearest = f; } }
+  const mPerPx = 40075016.686 * Math.cos(lngLat.lat * Math.PI / 180) / (512 * 2 ** map.getZoom());
+  const fiberStats = { total: seen.size, connected: [...seen.values()].filter(f => f.properties.connstat === 1).length, radius: Math.round(40 * mPerPx) };
+  // The official map tiles leave out some buildings that the official records list as fiber-passed
+  // (e.g. most of central Athens, postcode 10563). If the tiles show nothing here, ask the records.
+  let offMap = false;
+  if (!(nearest && best * mPerPx <= 30) && tilesOk) {
+    const rec = coverid ? { coverid, dist: 0 } : await officialNearby(lngLat);
+    if (id !== reqId) return;
+    if (rec) { nearest = { properties: { coverid: rec.coverid } }; best = rec.dist / mPerPx; offMap = true; }
+  }
+
+  const [fiberD, copperD, mobileD, addr] = await Promise.all([
+    nearest ? api(`a3b_coverpointftthcoax?coverid=eq.${encodeURIComponent(nearest.properties.coverid)}&select=coverid,infrprov(name:short_name),method(description),prempass,connstat(description),intcabl(description),address`) : null,
+    copperF ? api(`a4a_wiredservice_distinct?coverid=eq.${encodeURIComponent(copperF.properties.coverid)}&select=coverid,servprov(name:short_name),infrprov(name:short_name),maxdown(description),maxup(description),nordown(description),norup(description)`) : null,
+    mobileF ? api(`a4b_wirelessservicegrid?gridid=eq.${encodeURIComponent(mobileF.properties.coverid)}&select=gridid,servprov(name:short_name),infrprov(name:short_name),tech3g(id),tech4gm(id),tech5gm(id),maxdown(description),maxup(description)`) : null,
+    label ? Promise.resolve(label) : reverseGeocode(lngLat),
+  ]);
+  if (id !== reqId) return;
+  inspecting = false; status(null);
+  // a reverse-geocoded address (or "Your location") is only a guess; a searched address is what the user asked for
+  const addrGuess = !label || label === 'Your location';
+  renderReport({ lngLat, addr, addrGuess, tilesOk, offMap, nearest, nearestDist: Math.round(best * mPerPx), fiberStats, fiberD, copperF, copperD, mobileF, mobileD });
+}
+
+async function api(path) {
+  if (!API) return { error: true, noproxy: true };
+  try {
+    const r = await fetch(`${API}/${path}`);
+    if (!r.ok) throw new Error(r.status);
+    return await r.json();
+  } catch (e) { console.warn('API', path, e); return { error: true }; }
+}
+async function reverseGeocode(ll) {
+  try {
+    const r = await fetch(`https://photon.komoot.io/reverse?lat=${ll.lat}&lon=${ll.lng}&limit=1`);
+    const j = await r.json(); const p = j.features?.[0]?.properties;
+    if (!p) return null;
+    return [p.street ? `${p.street}${p.housenumber ? ' ' + p.housenumber : ''}` : p.name, p.city || p.town || p.village || p.county].filter(Boolean).join(', ');
+  } catch { return null; }
+}
+
+const GR = { 'Ναι': 'Yes', 'Όχι': 'No', 'Όχι ή άγνωστο': 'No / unknown' };
+const tr = s => GR[s] ?? s;
+const speedRank = d => { if (!d) return -1; const m = d.match(/[\d.,]+/g); if (!m) return 0; const n = parseFloat(m[m.length - 1].replace(',', '.')); return d.includes('≥') && !d.includes('<') ? n * 10 : n; };
+function prettySpeed(d) {
+  if (!d) return '—';
+  const n = (d.match(/\d+(?:[.,]\d+)?/g) || []).map(x => x.replace(',', '.'));
+  const g = v => +v >= 1000 ? `${+v / 1000} Gbps` : `${v} Mbps`;
+  if (n.length >= 2) return +n[1] >= 1000 ? `${n[0]} Mbps–${g(n[1])}` : `${n[0]}–${n[1]} Mbps`;
+  if (n.length === 1) return d.includes('<') && !d.includes('≥') ? `< ${g(n[0])}` : `${g(n[0])}+`;
+  return d;
+}
+const ok = (b, y = 'Yes', n = 'No') => `<span class="badge ${b ? 'ok' : 'bad'}">${b ? y : n}</span>`;
+
+function renderReportLoading(ll, label) {
+  $('#report').innerHTML = `<div class="rep-h"><div><div class="addr">${esc(label || 'Selected location')}</div><div class="coords">${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}</div></div><span class="spin"></span></div>
+    <div class="summary">${'<div class="tile"><div class="skel"></div><div class="skel" style="width:60%;margin:auto"></div></div>'.repeat(3)}</div>
+    ${'<div class="sec"><div class="sec-b"><div class="skel"></div><div class="skel" style="width:80%"></div><div class="skel" style="width:65%"></div></div></div>'.repeat(3)}`;
+}
+
+function renderReport(d) {
+  const { lngLat: ll } = d;
+  // fiber
+  const fRow = Array.isArray(d.fiberD) ? d.fiberD[0] : null;
+  const fiberHere = d.nearest && d.nearestDist <= 30;
+  const fiberTile = d.fiberStats.total === 0 && !d.offMap ? (d.tilesOk === false ? ['mid', 'Still loading'] : ['bad', 'None nearby']) : fiberHere ? ['good', 'Available'] : ['mid', `${d.nearestDist} m away`];
+  // copper
+  const cBest = d.copperF?.properties.max_down_speed;
+  const copperTile = cBest ? [cBest >= 6 ? 'good' : cBest >= 4 ? 'mid' : 'bad', SPEED[cBest]] : ['bad', 'No data'];
+  // mobile
+  const mBest = d.mobileF?.properties.max_down_speed;
+  const mobileTile = mBest ? [mBest >= 6 ? 'good' : mBest >= 4 ? 'mid' : 'bad', SPEED[mBest]] : ['bad', 'No data'];
+  const tile = (lbl, [cls, v]) => `<div class="tile ${cls}"><span>${lbl}</span><b>${esc(v)}</b></div>`;
+
+  // header: what the user searched > official address of the building under the pin > "Near <guess>"
+  const official = fiberHere && fRow?.address ? fmtAddr(fRow.address) : null;
+  const headSrc = !d.addrGuess && d.addr ? 'search' : official ? 'official' : 'guess';
+  d.addr = headSrc === 'search' ? d.addr : official || (d.addr && d.addr !== 'Your location' ? `Near ${d.addr}` : d.addr || 'Selected location');
+  let html = `<div class="rep-h"><div><div class="addr">${esc(d.addr)}</div>
+    <div class="coords">${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}${headSrc === 'official' ? ' · official address' : headSrc === 'guess' && d.addr.startsWith('Near ') ? ' · approximate address' : ''} · <a href="#" id="copyLink" style="color:var(--accent)">copy link</a></div></div>
+    <button class="iconbtn" id="clearPin" title="Clear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+    <div class="summary">${tile('Fiber', fiberTile)}${tile('Copper', copperTile)}${tile('Mobile', mobileTile)}</div>`;
+
+  // Fiber section
+  html += `<div class="sec"><div class="sec-h"><span class="dot" style="width:10px;height:10px;border-radius:3px;background:var(--fiber-on)"></span>Fiber (FTTH/B)
+    <span class="badge">${d.fiberStats.total} buildings within ~${d.fiberStats.radius} m</span></div><div class="sec-b">`;
+  if (!d.nearest) html += d.tilesOk === false
+    ? `<div class="note">The official map server is slow right now, so fiber data for this spot hasn't loaded yet. <a href="#" onclick="BB.inspect(BB.state.pin, { fly: false });return false" style="color:var(--accent)">Check again</a></div>`
+    : `<div class="note">No fiber-passed buildings near this point.</div>`;
+  else if (d.fiberD?.error) html += `${failNote(d.fiberD)}`;
+  else if (fRow) html += `<dl class="kv">
+      <dt>Nearest building</dt><dd>${esc(fmtAddr(fRow.address))} <span class="note">(${d.nearestDist} m)</span></dd>
+      <dt>Box ID (BEP)</dt><dd><span class="idtag">${esc(fRow.coverid)}</span></dd>
+      <dt>Network</dt><dd><b>${esc(fRow.infrprov?.name || '—')}</b> · ${esc(fRow.method?.description || '')}</dd>
+      <dt>Connected</dt><dd>${ok(fRow.connstat?.description === 'Ναι', 'Yes, active', 'Not yet')}</dd>
+      <dt>In-building cabling</dt><dd>${esc(tr(fRow.intcabl?.description) || '—')}</dd>
+      <dt>Homes passed</dt><dd>${esc(fRow.prempass ?? '—')}</dd>
+      ${d.fiberStats.total ? `<dt>Nearby uptake</dt><dd>${d.fiberStats.connected} of ${d.fiberStats.total} connected (${Math.round(d.fiberStats.connected / d.fiberStats.total * 100)}%)</dd>` : ''}</dl>
+      ${d.offMap ? `<div class="note">This building is in the official fiber records, but the official coverage map doesn't draw it, so it won't show as a dot on the map.</div>` : ''}`;
+  html += `</div></div>`;
+
+  // Copper section
+  html += `<div class="sec"><div class="sec-h"><span class="dot" style="width:10px;height:10px;border-radius:3px;background:var(--s6)"></span>Copper / VDSL
+    ${cBest ? `<span class="badge blue">best ${SPEED[cBest]}</span>` : ''}</div><div class="sec-b">
+    ${d.copperF ? `<div class="note" style="margin-bottom:4px">${cabinetText(d.copperF.properties.coverid)}</div>` : ''}`;
+  if (!d.copperF) html += `<div class="note">No copper coverage area at this point.</div>`;
+  else if (d.copperD?.error) html += `${failNote(d.copperD)}`;
+  else {
+    const rows = groupBest(d.copperD || [], r => r.maxdown?.description);
+    html += rows.length ? `<table><tr><th>Provider</th><th>Network</th><th>Max speed</th></tr>${rows.map(r =>
+      `<tr><td><b>${esc(r.servprov?.name)}</b></td><td>${esc(r.infrprov?.name)}</td>${speedCell(r)}</tr>`).join('')}</table>`
+      : `<div class="note">Area listed but no operator details published.</div>`;
+  }
+  html += `</div></div>`;
+
+  // Mobile section
+  html += `<div class="sec"><div class="sec-h"><span class="dot" style="width:10px;height:10px;border-radius:3px;background:var(--s8)"></span>Mobile
+    ${mBest ? `<span class="badge blue">best ${SPEED[mBest]}</span>` : ''}</div><div class="sec-b">
+    ${d.mobileF ? `<div class="note" style="margin-bottom:4px">100 m box <span class="idtag">${esc(d.mobileF.properties.coverid)}</span></div>` : ''}`;
+  if (!d.mobileF) html += `<div class="note">No mobile coverage modelled at this point.</div>`;
+  else if (d.mobileD?.error) html += `${failNote(d.mobileD)}`;
+  else {
+    const rows = (d.mobileD || []).slice().sort((a, b) => speedRank(b.maxdown?.description) - speedRank(a.maxdown?.description));
+    const t = (on, l) => `<span class="tech ${on ? 'on' : ''}">${l}</span>`;
+    html += rows.length ? `<table><tr><th>Operator</th><th>Tech</th><th>Max speed</th></tr>${rows.map(r =>
+      `<tr><td><b>${esc(r.servprov?.name)}</b>${r.infrprov?.name && r.infrprov.name !== r.servprov?.name ? `<div class="note">via ${esc(r.infrprov.name)}</div>` : ''}</td>
+       <td class="techs">${t(r.tech3g?.id, '3G')}${t(r.tech4gm?.id, '4G')}${t(r.tech5gm?.id, '5G')}</td>
+       ${speedCell(r)}</tr>`).join('')}</table>`
+      : `<div class="note">No operator details published for this cell.</div>`;
+    html += `<div class="note" style="margin-top:6px">Theoretical outdoor coverage from operator models; indoor signal is usually weaker.</div>`;
+  }
+  html += `</div></div>`;
+  html += `<div class="note">Drag the pin to check a different spot.</div>`;
+
+  $('#report').innerHTML = html + '<div id="repExtra"></div>';
+  BB.emit('report', d);
+  $('#clearPin').onclick = () => { marker?.remove(); marker = null; state.pin = null; writeHash(); $('#report').innerHTML = ''; showTab('layers'); };
+  $('#copyLink').onclick = async e => { e.preventDefault(); writeHash(true); try { await navigator.clipboard.writeText(location.href); e.target.textContent = 'copied ✓'; } catch { prompt('Copy this link:', location.href); } };
+}
+function cabinetText(id) {
+  const [ex, kv] = String(id).split('-');
+  return kv ? `Street cabinet <span class="idtag">KV ${esc(kv)}</span> of exchange <span class="idtag">${esc(ex)}</span>`
+            : `Fed directly from exchange <span class="idtag">${esc(ex)}</span> (no street cabinet)`;
+}
+const speedCell = r => `<td class="num"><b>↓ ${esc(prettySpeed(r.maxdown?.description))}</b><div class="note">↑ ${esc(prettySpeed(r.maxup?.description))}</div></td>`;
+function failNote(r) {
+  return r?.noproxy
+    ? `<div class="note">Operator details need the local relay. Run <code>python3 serve.py</code> and open <code>http://localhost:8765</code>. The coverage map itself works without it.</div>`
+    : `<div class="note">Couldn't load operator details (source server didn't respond). Try again in a moment.</div>`;
+}
+function fmtAddr(a) {
+  if (!a) return '—';
+  return a.split('|').map(x => {
+    const p = x.split(',').map(t => t.trim());
+    if (!/^\d{5}$/.test(p[0]) || p.length < 3) return x.trim();
+    const muni = p.slice(3).join(', ').replace(/^Δ\.\s*/, '');
+    return `${[p[1], p[2]].filter(Boolean).join(' ')}${muni ? ', ' + muni : ''} ${p[0]}`.trim();
+  }).filter((x, i, all) => all.indexOf(x) === i).join(' · ');
+}
+function groupBest(rows, key) {
+  const by = new Map();
+  for (const r of rows) {
+    const n = r.servprov?.name || '?'; const cur = by.get(n);
+    if (!cur || speedRank(key(r)) > speedRank(key(cur))) by.set(n, r);
+  }
+  return [...by.values()].sort((a, b) => speedRank(key(b)) - speedRank(key(a)));
+}
+
+map.on('click', e => { if (BB.hook('click', false, e)) return; inspect(e.lngLat, { fly: map.getZoom() < 15 }); });
+$('#locBtn').onclick = () => {
+  if (!navigator.geolocation) return alert('Geolocation not supported in this browser.');
+  status('Finding your location…');
+  navigator.geolocation.getCurrentPosition(
+    p => inspect([p.coords.longitude, p.coords.latitude], { fly: true, label: 'Your location' }),
+    err => { status(null); alert('Could not get your location: ' + err.message); },
+    { enableHighAccuracy: true, timeout: 10000 });
+};
+
+// ---------- search ----------
+const q = $('#q'), sugg = $('#sugg');
+let sTimer, sCtl, items = [], active = -1;
+q.addEventListener('input', () => {
+  clearTimeout(sTimer);
+  const v = q.value.trim();
+  const ll = parseLatLng(v);
+  if (ll) { items = [{ label: `Go to ${ll[1].toFixed(5)}, ${ll[0].toFixed(5)}`, sub: 'Coordinates', ll, exact: true }]; return drawSugg(); }
+  const extra = BB.hook('search', [], v);
+  if (extra.length) { items = extra; active = -1; drawSugg(); }
+  if (v.length < 3) { if (!extra.length) sugg.classList.remove('open'); return; }
+  sTimer = setTimeout(() => searchPlaces(v, extra), 300);
+});
+q.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const open = sugg.classList.contains('open');
+    if (open && active >= 0) return pick(items[active]);
+    // exact matches (official address, coordinates, cabinet/box) win; otherwise ask Nominatim
+    const first = open ? items.find(i => i.ll || i.action) : null;
+    // same street + number in several towns and no town typed: don't guess, ask
+    const offs = items.filter(i => i.official), a = parseAddr(q.value);
+    if (first?.official && offs.length > 1 && !a?.town && !a?.pc) {
+      items = [{ label: 'This address exists in several towns', sub: 'Pick one below, or add the town (e.g. "Ερμού 28, Αθήνα")', ll: null }, ...items.filter(i => i.ll || i.action)];
+      active = -1; return drawSugg();
+    }
+    if (first && (first.exact || first.action)) return pick(first);
+    return enterSearch(q.value.trim());
+  }
+  if (!sugg.classList.contains('open')) return;
+  if (e.key === 'ArrowDown') { active = Math.min(active + 1, items.length - 1); drawSugg(); e.preventDefault(); }
+  else if (e.key === 'ArrowUp') { active = Math.max(active - 1, 0); drawSugg(); e.preventDefault(); }
+  else if (e.key === 'Escape') sugg.classList.remove('open');
+});
+document.addEventListener('click', e => { if (!e.target.closest('.search')) sugg.classList.remove('open'); });
+function parseLatLng(v) {
+  const m = v.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)\s*$/); if (!m) return null;
+  let a = +m[1], b = +m[2]; if (!(a >= 34 && a <= 42) && b >= 34 && b <= 42) [a, b] = [b, a];  // accept lon,lat too
+  return (a >= 34 && a <= 42 && b >= 19 && b <= 30) ? [b, a] : null;
+}
+// ---- address parsing: Greek or Latin ("greeklish") input -> regex over the official upper-case addresses
+const deacc = x => String(x || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+const GL = [['th', 'Θ'], ['ch', 'Χ'], ['kh', 'Χ'], ['ps', 'Ψ'], ['ks', 'Ξ'], ['ou', 'ΟΥ'], ['mp', '(ΜΠ|Β)'], ['nt', '(ΝΤ|Δ)'], ['gk', 'ΓΚ'],
+  ['gg', 'ΓΓ'], ['he', '(Η|ΧΕ)'], ['ai', '(ΑΙ|Ε)'], ['ei', '(ΕΙ|Ι|Η)'], ['oi', '(ΟΙ|Ι)'], ['a', 'Α'], ['b', '(Β|ΜΠ)'], ['c', '(Κ|Σ)'],
+  ['d', '(Δ|ΝΤ)'], ['e', '(Ε|ΑΙ|Η)'], ['f', 'Φ'], ['g', 'Γ'], ['h', '(Η|Χ)'], ['i', '(Ι|Η|Υ|ΕΙ|ΟΙ)'], ['j', 'Τ?Ζ'], ['k', 'Κ'],
+  ['l', 'Λ'], ['m', 'Μ'], ['n', 'Ν'], ['o', '(Ο|Ω)'], ['p', 'Π'], ['q', 'Κ'], ['r', 'Ρ'], ['s', 'Σ'], ['t', 'Τ'], ['u', '(ΟΥ|Υ)'],
+  ['v', '(Β|Υ)'], ['w', '(Ω|ΟΥ)'], ['x', '(Ξ|Χ)'], ['y', '(Υ|Ι|Η)'], ['z', 'Ζ']];
+const GR_VOW = { 'Ο': '(Ο|Ω)', 'Ω': '(Ο|Ω)', 'Ι': '(Ι|Η|Υ)', 'Η': '(Ι|Η|Υ)', 'Υ': '(Ι|Η|Υ)' };
+function wordRe(w) {   // one word -> regex; tolerant of the usual spelling/transliteration variants
+  let out = '', i = 0;
+  // Αγίου / Αγίας / Αγίων / Αγ. / agiou are written every which way in the official data
+  if (/^(αγ|ag)(ιου|ιας|ιων|ιος|iou|ias|ion|ios)?$/i.test(deacc(w).toLowerCase().replace(/[^a-zα-ω]/g, ''))) return 'ΑΓ(Ι(ΟΥ|ΑΣ|ΩΝ|ΟΣ))?';
+  if (/[a-z]/i.test(w)) {
+    w = w.toLowerCase();
+    while (i < w.length) {
+      // "nth"/"mph" are n+th / m+ph, not nt+h / mp+h
+      const g = GL.find(([k]) => w.startsWith(k, i) && !((k === 'nt' || k === 'mp') && w[i + 2] === 'h'));
+      if (!g) { if (/\d/.test(w[i])) out += w[i]; i++; continue; }
+      out += g[1].length === 1 && !'ΑΕΗΙΟΥΩ'.includes(g[1]) ? `${g[1]}{1,2}` : g[1];  // Greek doubles consonants more often
+      i += g[0].length;
+    }
+    return out;
+  }
+  w = deacc(w).replace(/[^Α-Ω0-9]/g, '');
+  while (i < w.length) {
+    if (w.startsWith('ΟΥ', i)) { out += 'ΟΥ'; i += 2; continue; }
+    out += GR_VOW[w[i]] || w[i]; i++;
+  }
+  return out;
+}
+const STREET_TYPE = /(^|\s)(οδός|οδος|odos|λεωφόρος|λεωφορος|λεωφ\.?|leof(oros)?\.?|λ\.|πλατεία|πλατεια|πλ\.|plateia)(?=\s|$)/gi;
+function parseAddr(v) {   // "Ερμού 28, Αθήνα" / "ermou 28 athina" / "Τσιμισκή 43 54622"
+  let t = ` ${v} `.replace(STREET_TYPE, ' ');
+  let pc = null;
+  t = t.replace(/(^|[\s,])(\d{3})\s?(\d{2})(?=[\s,]|$)/, (m, a, x, y) => { pc = x + y; return a; });
+  // house number = the last number before the first comma ("26ης Γενάρη 1821 6, Αίγιο" -> 6); may be a range "166-168"
+  const [head, ...rest] = t.split(',');
+  const toks = head.trim().split(/\s+/).filter(Boolean);
+  const NUM = /^\d{1,4}[α-ωa-z]?(-\d{1,4}[α-ωa-z]?)?$/i;
+  let k = -1;
+  for (let i = toks.length - 1; i >= 1; i--) if (NUM.test(toks[i])) { k = i; break; }
+  if (k < 1) return null;
+  const words = toks.slice(0, k).flatMap(w => w.split(/[.-]/)).filter(Boolean);
+  if (words.join('').replace(/\d/g, '').length < 3) return null;
+  const town = [...toks.slice(k + 1), ...rest].join(' ').trim();
+  return { street: toks.slice(0, k).join(' '), streetRe: words.map(wordRe).join('[ .-]+'), num: deacc(toks[k]), town, pc };
+}
+function townTest(town) {   // does an official/OSM place name look like the typed town? (prefix of its main word)
+  const w = town.split(/\s+/).filter(x => x.replace(/\./g, '').length >= 3).pop();
+  if (!w) return null;
+  // anywhere in the name: official names are often formal/genitive ("Μαρούσι" -> "Δ. ΑΜΑΡΟΥΣΙΟΥ")
+  const re = new RegExp(wordRe(w.slice(0, 4)));
+  return name => re.test(deacc(name));
+}
+async function officialSearch(a, near = null) {
+  if (!a || !API) return [];
+  const pat = `,([^,|]* )?${a.streetRe},${a.num}([-/ ][^,|]*|[Α-Ω])?,`;
+  const r = await api(`a3b_coverpointftthcoax?select=coverid,address,point&limit=200&address=imatch.${encodeURIComponent(pat)}`);
+  if (!Array.isArray(r)) return [];
+  const re = new RegExp(pat), tt = a.town ? townTest(a.town) : null, c = near ? { lng: near[0], lat: near[1] } : map.getCenter();
+  const seen = new Set(), out = [];
+  for (const row of r) {
+    const ll = row.point?.coordinates; if (!ll) continue;
+    const part = String(row.address).split('|').find(x => re.test(deacc(x))); if (!part) continue;
+    const muni = part.split(',').slice(3).join(',');
+    if (a.pc && !part.startsWith(a.pc.slice(0, 3))) continue;
+    if (tt && !tt(muni)) continue;
+    const label = fmtAddr(part);
+    if (seen.has(label)) continue; seen.add(label);
+    out.push({ label, sub: 'Official record · fiber passes this building', ll, coverid: row.coverid, exact: true, official: true,
+               d: Math.hypot(ll[0] - c.lng, ll[1] - c.lat) - (a.pc && part.startsWith(a.pc) ? 10 : 0) });
+  }
+  return out.sort((x, y) => x.d - y.d).slice(0, 5);
+}
+const distLL = (a, b) => { const r = Math.PI / 180; return 6371000 * Math.hypot((b[1] - a[1]) * r, (b[0] - a[0]) * r * Math.cos(a[1] * r)); };
+// fiber record for the building at a clicked spot: street address from OSM, then the official records (≤30 m away)
+async function officialNearby(ll) {
+  const P = [ll.lng, ll.lat];
+  try {
+    const j = await (await fetch(`https://photon.komoot.io/reverse?lat=${ll.lat}&lon=${ll.lng}&limit=6&radius=0.06`)).json();
+    const tried = new Set();
+    for (const f of j.features || []) {
+      const p = f.properties, key = `${p.street}|${p.housenumber}`;
+      if (!p.street || !p.housenumber || tried.has(key)) continue;
+      tried.add(key);
+      const a = parseAddr(`${p.street} ${p.housenumber}`); if (!a) continue;
+      if (p.postcode) a.pc = p.postcode.replace(/\s/g, '');
+      const hit = (await officialSearch(a, P)).map(x => ({ ...x, dist: distLL(P, x.ll) })).filter(x => x.dist <= 30).sort((x, y) => x.dist - y.dist)[0];
+      if (hit) return hit;
+      if (tried.size >= 3) break;
+    }
+  } catch {}
+  return null;
+}
+async function searchPlaces(v, extra = []) {
+  sCtl?.abort(); sCtl = new AbortController(); const sig = sCtl.signal;
+  const a = parseAddr(v), c = map.getCenter();
+  const offP = officialSearch(a).catch(() => []), moreP = BB.hookAsync('searchAsync', v);
+  let geo = [];
+  try {
+    const r = await fetch(`https://photon.komoot.io/api/?q=${encodeURIComponent(v)}&limit=10&bbox=19.3,34.7,29.7,41.8&lat=${c.lat}&lon=${c.lng}`, { signal: sig });
+    const j = await r.json();
+    const tt = a?.town ? townTest(a.town) : null;
+    geo = (j.features || []).filter(f => !f.properties.countrycode || f.properties.countrycode === 'GR').map(f => {
+      const p = f.properties;
+      const main = p.street ? `${p.street}${p.housenumber ? ' ' + p.housenumber : ''}` : p.name;
+      const places = [p.city, p.town, p.village, p.district, p.locality, p.county, p.name].filter(Boolean);
+      return { label: main || p.city, sub: [p.street && p.name !== p.street ? p.name : null, p.city || p.town || p.village, p.postcode, p.county].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(', '),
+               ll: f.geometry.coordinates, ext: p.extent, inTown: !tt || places.some(tt) };
+    });
+    // the user named a town: drop results elsewhere (Photon happily returns a same-named street 300 km away)
+    if (geo.some(g => g.inTown)) geo = geo.filter(g => g.inTown);
+    geo = geo.slice(0, 7);
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    geo = [{ label: 'Search unavailable', sub: 'Geocoder did not respond. Press Enter to try another, or type lat,lon.', ll: null }];
+  }
+  if (sig.aborted) return;
+  const show = (off, more, pending) => {
+    items = [...extra, ...off, ...more, ...geo];
+    if (pending) items.unshift({ label: 'Checking official addresses…', sub: '', ll: null });
+    if (!items.length) items = [{ label: 'No results', sub: 'Press Enter to search more widely. Or try a town, KV 442-206, a box ID like BEP00212, or lat,lon', ll: null }];
+    active = -1; drawSugg();
+  };
+  show([], [], !!a);
+  const [off, more] = await Promise.all([offP, moreP]);
+  if (sig.aborted) return;
+  show(off, more, false);
+}
+// Enter without picking a suggestion: one Nominatim lookup (more accurate than Photon, but its
+// usage policy forbids search-as-you-type, so it only runs here)
+async function enterSearch(v) {
+  if (v.length < 3) return;
+  sCtl?.abort();
+  status('Searching…');
+  let res = [];
+  try {
+    const j = await (await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=gr&limit=5&addressdetails=1&q=${encodeURIComponent(v)}`)).json();
+    res = (Array.isArray(j) ? j : []).map(x => {
+      const ad = x.address || {};
+      const main = ad.road ? `${ad.road}${ad.house_number ? ' ' + ad.house_number : ''}` : (x.name || x.display_name.split(',')[0]);
+      return { label: main, sub: [ad.city || ad.town || ad.village || ad.suburb, ad.postcode].filter(Boolean).filter(x => x !== main).join(', '), ll: [+x.lon, +x.lat], exact: true };
+    });
+  } catch {}
+  status(null);
+  if (res.length) return pick(res[0]);
+  const fallback = items.find(i => i.ll);
+  if (fallback) return pick(fallback);
+  items = [{ label: 'No results', sub: 'Try a town, street and number, KV 442-206, a box ID like BEP00212, or lat,lon', ll: null }]; drawSugg();
+}
+function drawSugg() {
+  sugg.innerHTML = items.map((it, i) => `<button data-i="${i}" class="${i === active ? 'active' : ''}"><div>${esc(it.label)}</div>${it.sub ? `<div class="sub">${esc(it.sub)}</div>` : ''}</button>`).join('');
+  sugg.classList.add('open');
+  $$('#sugg button').forEach(b => b.onclick = () => pick(items[+b.dataset.i]));
+}
+function pick(it) {
+  if (it?.action) { sugg.classList.remove('open'); q.blur(); q.value = it.label; return it.action(); }
+  if (!it?.ll) return;
+  sugg.classList.remove('open'); q.blur();
+  q.value = it.label;
+  inspect(it.ll, { fly: true, label: it.official ? it.label : [it.label, it.sub].filter(Boolean).join(', '), coverid: it.coverid || null });
+}
+
+// ---------- boot ----------
+window.bbMap = map;  // handy for console debugging
+setBasemap();
+let booted = false;
+const ready = () => !!map.getLayer('copper-fill');
+const whenReady = () => ready() ? Promise.resolve() : new Promise(r => { const f = () => { if (ready()) { map.off('styledata', f); r(); } }; map.on('styledata', f); });
+Object.assign(BB, { map, state, inspect, api, esc, $, $$, css, ramp, SPEED, SPEED_HUD, prettySpeed, speedRank, groupBest, fmtAddr, cabinetText, showTab, setCollapsed, applyAll, writeHash, status, mobileView, isDark, ready, whenReady, SRC, API, TILE });
+map.on('style.load', () => {
+  if (!ready()) return;  // initial placeholder style
+  applyAll();
+  BB.emit('styleReady');
+  if (!booted) { booted = true; map.once('idle', () => { if (state.pin) inspect(state.pin, { fly: !init.view }); }); }
+});
+// initial control values
+$$('input[data-op]').forEach(inp => { inp.value = state.op[inp.dataset.op]; inp.nextElementSibling.textContent = Math.round(inp.value * 100) + '%'; });
+setCollapsed(mobileView());
+addEventListener('resize', () => setCollapsed(panel.classList.contains('collapsed')));
+})();
+</script>
+<script src="features.js"></script>
+<script src="usage.js"></script>
+</body>
+</html>
