@@ -1,6 +1,5 @@
 # Runtime secrets and visitor data (created by serve.py)
-data/.stats_key
-data/.ip_salt
+data/.*
 data/visits.jsonl
 data/usage.jsonl
 data/speedtests.json

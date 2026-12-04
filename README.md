@@ -2,35 +2,23 @@
 
 <img src="og.jpg" alt="Greece Broadband Map" width="100%">
 
-<br>
+Fiber, copper and mobile broadband coverage in Greece, based on official EETT data.
 
-**Is fiber at your building yet?** Fiber, copper and mobile coverage for every address in Greece,<br>
-with real speed tests from people near you.
-
-[**Open the map →**](https://rpi.tailc298e5.ts.net/)
-
-<br>
-
-![Python](https://img.shields.io/badge/python-3.10+-0e1524?style=flat-square&logo=python&logoColor=38bdf8)
-![Dependencies](https://img.shields.io/badge/dependencies-0-0e1524?style=flat-square)
-![MapLibre](https://img.shields.io/badge/maplibre-gl-0e1524?style=flat-square&logo=maplibre&logoColor=38bdf8)
-![License](https://img.shields.io/badge/license-AGPL--3.0-0e1524?style=flat-square)
+[Live map](https://rpi.tailc298e5.ts.net/) · [Self-hosting](#self-hosting) · [License](#license)
 
 </div>
 
-<br>
-
-<img src="docs/screenshot.png" alt="Fiber, copper and mobile coverage over central Athens" width="100%">
+<img src="docs/screenshot.png" alt="Coverage layers over central Athens" width="100%">
 
 ## Features
 
-- **Fiber, building by building.** Every FTTH/B point, marked connected or only passed.
-- **Copper / VDSL.** Max speed per street cabinet (KV), searchable by cabinet ID.
-- **Mobile.** 3G/4G/5G max download on a 1 km to 100 m grid.
-- **Address report.** One click: what you can get, from whom, and how fast.
-- **Speed tests.** Run one in the browser, compare with what your plan claims, see results near you.
-- **Areas.** Rank every municipality by fiber rollout and watch it spread over time.
-- **Saved places.** Pin addresses and get flagged when their coverage changes.
+- **Fiber (FTTH/B):** buildings passed by fiber, and whether they are connected.
+- **Copper / VDSL:** maximum speed per street cabinet (KV), searchable by cabinet ID.
+- **Mobile:** 3G/4G/5G maximum download speed on a 1 km to 100 m grid.
+- **Address report:** available technologies, operators and speeds for a chosen point.
+- **Speed tests:** in-browser test results compared with the advertised speed.
+- **Areas:** per-municipality fiber statistics and their change over time.
+- **Saved places:** stored addresses that are re-checked for coverage changes.
 
 ## Quick start
 
@@ -40,7 +28,7 @@ cd greece-broadband-map
 python3 serve.py
 ```
 
-Open <http://localhost:8765>. Standard library only, nothing to install.
+Then open <http://localhost:8765>. Requires Python 3.10 or later; no other dependencies.
 
 ## How it works
 
@@ -63,7 +51,7 @@ The government API sends a broken CORS header, so browsers can't call it directl
 
 <br>
 
-A sandboxed systemd user unit: read-only code, write access only to `data/`, no privileges.
+Example systemd user unit. The code is mounted read-only and only `data/` is writable.
 
 ```ini
 # ~/.config/systemd/user/broadband-map.service
@@ -103,7 +91,7 @@ loginctl enable-linger $USER   # keep running after logout
 
 <br>
 
-Keep `serve.py` on `127.0.0.1` and let a tunnel handle TLS, so no ports open on your router.
+`serve.py` listens on `127.0.0.1`. A tunnel provides HTTPS without opening router ports.
 
 ```sh
 tailscale funnel --bg 8765                                     # Tailscale
@@ -120,9 +108,8 @@ cloudflared tunnel --url http://localhost:8765                 # or Cloudflare
 On first run the server prints a private stats link (`/stats?key=…`). Visitors are counted
 by a salted hash of their IP; raw IPs are never stored.
 
-Install the [ntfy](https://ntfy.sh) app and subscribe to the topic printed at startup
-(also shown on the stats page). You'll get a push at 100, 250, 500, 1,000 … visitors, and
-on busy days.
+Milestone notifications (100, 250, 500, 1,000 … visitors, and busy days) are sent through
+[ntfy](https://ntfy.sh). The topic is printed at startup and shown on the stats page.
 
 ```sh
 python3 serve.py --test-notify      # check it works
@@ -140,18 +127,16 @@ NTFY_URL=https://ntfy.example.com   # use your own ntfy server
 - Request bodies are size-limited and validated. Speed-test locations are snapped to ~100 m.
 - Usage tracking sends no search text or locations, and is skipped under Do Not Track / GPC.
 
-Found a vulnerability? Please open a private
-[security advisory](https://github.com/chris-g-OG/greece-broadband-map/security/advisories/new)
-rather than a public issue.
+Please report vulnerabilities through a private
+[security advisory](https://github.com/chris-g-OG/greece-broadband-map/security/advisories/new).
 
 ## Data
 
 Coverage comes from [broadband-assist.gov.gr](https://www.broadband-assist.gov.gr/) (EETT),
-loaded live. It's indicative: confirm with your provider. Basemap by
+loaded live. Coverage is indicative and should be confirmed with the provider. Basemap by
 [OpenFreeMap](https://openfreemap.org) / © OpenStreetMap contributors, imagery © Esri,
 speed tests via Cloudflare.
 
 ## License
 
-[AGPL-3.0](LICENSE). Use, change and share it freely. If you run a modified version
-as a public website, you must publish your source too.
+[AGPL-3.0](LICENSE). Modified versions run as a network service must make their source available.
